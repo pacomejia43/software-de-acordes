@@ -2,6 +2,36 @@
 
 Primera implementación funcional de Tauri/Rust verificada en Windows x64. Se mantiene la detección musical como experimental y la validación nativa de Linux/macOS como pendiente.
 
+## Release única integrada
+
+La entrega vigente es **`release/win32-x64/Mis Acordes.exe`**. Integra la sesión «Crear banco de acordes» con los títulos de YouTube, el detector armónico v2, los renglones por tramo de acorde, edición/exportación y Whisper local. La otra sesión había completado sus cambios en el mismo directorio; se integraron y verificaron todos juntos desde el frontend y el núcleo actuales, sin usar una copia antigua de la UI.
+
+- `npm test`: **24/24**; `cargo test --workspace --locked --quiet`: **28 aprobadas**.
+- `npm run test:packaging`: **5/5**. Se observaron fallos antes de impedir variantes; ahora una variante por funcionalidad se rechaza antes de crear otra carpeta.
+- `npm run desktop:release`: frontend y Rust/Tauri compilados, paquete actualizado en la ruta única. Ambos recorridos nativos usan por defecto esa misma ruta.
+- `scripts/verify-native.mjs`: **21/21** sobre el paquete integrado, incluida la grabación de referencia y los metadatos de una descarga real reutilizados offline. Evidencia: `docs/verification/integrated-native-windows.json`.
+- `scripts/verify-chord-bank.mjs`: **8/8** sobre el mismo ejecutable: banco de 60 acordes, búsquedas, posiciones, digitaciones, teclado, diagramas de canción y vista compacta. Evidencia: `docs/verification/integrated-chord-bank-windows.json`.
+
+Al combinar inicialmente la UI, el recorrido principal detectó que los diagramas abiertos dejaban poco espacio para la letra. La fila comienza plegada y se abre desde «Acordes de la canción»; conserva las fichas y el acceso desde el acorde actual. Ambos recorridos pasan así juntos, sin errores JavaScript ni peticiones externas de la UI.
+
+`release/` contiene únicamente `win32-x64/`. Las cinco carpetas antiguas se archivaron en `.local/retired-releases/2026-12-01/` después de que Rodrigo cerrara la aplicación. El borrado fue rechazado por el control automático sin motivo más específico, por lo que se eligió un archivo reversible fuera de la entrega pública. La biblioteca del usuario permanece en su directorio de datos. Los paquetes citados en las secciones siguientes son evidencia histórica y ya no son entregas vigentes.
+
+La convención se guarda en `AGENTS.md`, README y scripts: una release por plataforma/arquitectura, sin `--variant`, compilada con todos los cambios integrados. Inventario y SHA-256 del ejecutable: `docs/verification/integrated-release.json`.
+
+## Títulos de YouTube
+
+Las nuevas descargas obtienen ID, título y ruta final con `--print-to-file` en la etapa `after_move` de yt-dlp ([documentación oficial](https://github.com/yt-dlp/yt-dlp#output-template)). Se lee la ruta exacta del audio y se comprueba que pertenece a la carpeta temporal. Se guardan únicamente ID/título en `youtube.json`; las rutas temporales y las URL de medios no se conservan en esos metadatos.
+
+Al guardar el análisis, el título sustituye el nombre provisional `YouTube · ID` en la misma transacción. Los nombres personalizados se conservan y se comprueba que los metadatos pertenecen al video esperado. El título admite Unicode/comillas, normaliza controles/espacios y respeta el límite del catálogo. Se conserva en la biblioteca, el TXT y al reabrir o reanalizar offline. Las descargas antiguas sin metadatos mantienen su nombre; no se añade ninguna consulta automática de red para renombrarlas.
+
+- La regresión de almacenamiento falló primero con el ID y pasó después con el título. Incluye exportación, reapertura, reanálisis sin metadatos, nombres personalizados, ID incorrecto y título vacío.
+- `cargo test --workspace --locked --quiet`: **28 pruebas aprobadas** en la copia aislada; los casos opcionales permanecen separados.
+- `cargo test -p mis-acordes-core --test youtube -- --ignored --nocapture`: **1/1**. Descarga real de Big Buck Bunny, título completo, caché de metadatos, exportación y nuevo análisis offline con rutas de yt-dlp/Deno deliberadamente inexistentes. Reapertura verificada. Evidencia: `docs/verification/youtube-title-download.json`.
+- Compilación Vite/TypeScript y `cargo build -p mis-acordes --release --locked --quiet`: aprobadas. Se exportó una copia estable desde `40ce76d` con el parche de títulos para evitar incluir cambios de interfaz de otra tarea en curso. La primera preparación carecía de la ruta del runtime; se enlazaron los recursos locales y se repitieron comprobaciones/compilación correctamente.
+- `release/win32-x64-youtube-title/Mis Acordes.exe`: **21/21 comprobaciones nativas**. Además de las regresiones previas, importa una caché producida por la descarga real en otra biblioteca aislada, analiza offline y comprueba el título en encabezado, lista y TXT. La interfaz no registró peticiones externas ni errores JavaScript. Evidencia: `docs/verification/youtube-title-windows.json`.
+
+El título se obtiene durante la descarga; la biblioteca muestra el nombre nuevo cuando termina el análisis. El procesamiento de letra/acordes y la reutilización de la fuente descargada siguen siendo locales.
+
 ## Renglones según los tramos de acordes
 
 La hoja ahora agrupa las palabras de un intervalo de acorde en un renglón. Divide frases de Whisper que contienen varios cambios y une frases consecutivas cuando siguen bajo el mismo acorde. La agrupación usa tiempos por palabra y anclajes manuales; los tiempos ausentes se aproximan dentro del segmento. Respeta fin de intervalo, estrofas/rótulos, repeticiones separadas y cambios dentro de una misma palabra sin duplicarla. El TXT comparte un caso de referencia con la UI (`fixtures/chord-rows.json`). No modifica los datos guardados ni requiere reanálisis.

@@ -5,6 +5,29 @@ import path from "node:path";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import { packagePortable } from "./package-portable.mjs";
+test("named variants fail before writing another release directory", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "mis-acordes-package-"));
+  try {
+    await assert.rejects(
+      packagePortable({
+        root,
+        platform: "win32",
+        arch: "x64",
+        variant: "next",
+        withModel: false,
+      }),
+      /variantes de release/i,
+    );
+    await assert.rejects(fs.access(path.join(root, "release")));
+  } finally {
+    const resolved = path.resolve(root);
+    assert(
+      resolved.startsWith(path.resolve(os.tmpdir()) + path.sep) &&
+        path.basename(resolved).startsWith("mis-acordes-package-"),
+    );
+    await fs.rm(resolved, { recursive: true, force: true });
+  }
+});
 test("staged Unix archives retain their bundle layout after extraction", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mis-acordes-package-"));
   try {

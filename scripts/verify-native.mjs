@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { generateFixture } from "./generate-fixture.mjs";
+import { portableLayout } from "./portable-layout.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const runId = Date.now().toString();
@@ -13,11 +14,7 @@ const runtime = path.join(root, ".local/runtime");
 const verifyBundled = process.env.MIS_ACORDES_VERIFY_BUNDLED === "1";
 const executable =
   process.env.MIS_ACORDES_TEST_EXECUTABLE ??
-  path.join(
-    root,
-    "target/release",
-    process.platform === "win32" ? "mis-acordes.exe" : "mis-acordes",
-  );
+  portableLayout(root, process.platform, process.arch).executable;
 const port = Number(process.env.MIS_ACORDES_CDP_PORT ?? 9427);
 await fs.mkdir(output, { recursive: true });
 const input = await generateFixture(

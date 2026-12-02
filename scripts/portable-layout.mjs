@@ -1,9 +1,10 @@
 import path from "node:path";
 export function portableLayout(root, platform, arch, variant = "") {
-  if (variant && !/^[a-z0-9-]+$/.test(variant))
-    throw new Error("Invalid package variant");
-  const suffix = variant ? `-${variant}` : "";
-  const output = path.join(root, "release", `${platform}-${arch}${suffix}`);
+  if (variant)
+    throw new Error(
+      "Las variantes de release están deshabilitadas; usa la ruta única de cada plataforma.",
+    );
+  const output = path.join(root, "release", `${platform}-${arch}`);
   const resources =
     platform === "darwin"
       ? path.join(output, "Mis Acordes.app", "Contents", "Resources")
@@ -22,10 +23,6 @@ export function portableLayout(root, platform, arch, variant = "") {
     archive:
       platform === "win32"
         ? null
-        : path.join(
-            root,
-            "release",
-            `mis-acordes-${platform}-${arch}${suffix}.tar.gz`,
-          ),
+        : path.join(root, "release", `mis-acordes-${platform}-${arch}.tar.gz`),
   };
 }

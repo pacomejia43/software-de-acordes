@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Check,
   FolderOpen,
+  Guitar,
   Link2,
   LoaderCircle,
   Music2,
@@ -18,6 +19,7 @@ import { clock, isFinished } from "./lib/timeline";
 import type { Bootstrap, Progress, SongDocument } from "./lib/types";
 import { SongWorkspace } from "./components/SongWorkspace";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { ChordBankDialog } from "./components/ChordBankDialog";
 
 export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null);
@@ -30,6 +32,7 @@ export default function App() {
   } | null>(null);
   const [startupError, setStartupError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [chordBank, setChordBank] = useState<{ label?: string } | null>(null);
   const [youtubeOpen, setYoutubeOpen] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -259,6 +262,9 @@ export default function App() {
           </button>
         </div>
         <div className="toolbar-spacer" />
+        <button className="button" onClick={() => setChordBank({})}>
+          <Guitar size={19} /> Acordes
+        </button>
         <button
           className="offline-toggle"
           aria-pressed={data?.settings.offline ?? true}
@@ -397,6 +403,7 @@ export default function App() {
             notify={notify}
             onSettings={() => setSettingsOpen(true)}
             onBack={() => navigate(null)}
+            onOpenChords={(label) => setChordBank({ label })}
           />
         ) : (
           <div className="empty-workspace">
@@ -448,6 +455,12 @@ export default function App() {
             await refresh();
           }}
           notify={notify}
+        />
+      )}
+      {chordBank && (
+        <ChordBankDialog
+          initialLabel={chordBank.label}
+          onClose={() => setChordBank(null)}
         />
       )}
       {youtubeOpen && (

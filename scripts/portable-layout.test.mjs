@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { portableLayout } from "./portable-layout.mjs";
-test("UI builds use a separate directory without replacing the running version", () => {
-  const p = portableLayout("/project", "win32", "x64", "ui-simple");
+test("Windows has one stable release path and refuses feature variants", () => {
+  const p = portableLayout("/project", "win32", "x64");
   assert(
-    p.executable.endsWith(path.join("win32-x64-ui-simple", "Mis Acordes.exe")),
+    p.executable.endsWith(path.join("release", "win32-x64", "Mis Acordes.exe")),
   );
+  assert.throws(() => portableLayout("/project", "win32", "x64", "ui-simple"));
   assert.throws(() =>
     portableLayout("/project", "win32", "x64", "../../escape"),
   );

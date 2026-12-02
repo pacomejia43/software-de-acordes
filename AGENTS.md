@@ -1,0 +1,7 @@
+# Release de Mis Acordes
+
+- Mantener una sola release vigente por plataforma/arquitectura. En Windows: `release/win32-x64/Mis Acordes.exe`.
+- Integrar y verificar juntos los cambios de las sesiones del proyecto antes de entregar. No compilar una UI antigua para separar funcionalidades ya autorizadas de otra sesión.
+- Usar `npm run desktop:release` para compilar el frontend, Rust/Tauri y actualizar esa misma carpeta. No crear carpetas de release con sufijos por funcionalidad ni volver a habilitar `--variant`.
+- Si el ejecutable está abierto, pedir que se guarden los cambios y se cierre la aplicación para actualizarlo; no crear otra release como alternativa.
+- Verificar la entrega integrada con las pruebas del proyecto y ambos recorridos nativos: `scripts/verify-native.mjs` y `scripts/verify-chord-bank.mjs`.

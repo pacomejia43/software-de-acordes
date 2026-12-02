@@ -26,6 +26,7 @@ import type {
 } from "../lib/types";
 import { SongEditor } from "./SongEditor";
 import { ChordSheet } from "./ChordSheet";
+import { SongChordDiagrams } from "./SongChordDiagrams";
 
 interface Props {
   song: SongDocument;
@@ -37,6 +38,7 @@ interface Props {
   notify: (message: string, error?: boolean) => void;
   onSettings: () => void;
   onBack: () => void;
+  onOpenChords: (label?: string) => void;
 }
 export function SongWorkspace({
   song,
@@ -48,6 +50,7 @@ export function SongWorkspace({
   notify,
   onSettings,
   onBack,
+  onOpenChords,
 }: Props) {
   const [lyrics, setLyrics] = useState<LyricSegment[]>(
     song.edits.lyrics ?? song.lyrics,
@@ -301,14 +304,19 @@ export function SongWorkspace({
       {ready && (
         <>
           <section className="player-card">
-            <div className="current-chord">
+            <button
+              className="current-chord"
+              aria-label="Ver diagrama del acorde actual"
+              disabled={!activeChord || activeChord.label === "N"}
+              onClick={() => onOpenChords(activeChord?.label)}
+            >
               <span>Acorde</span>
               <strong data-testid="current-chord">
                 {activeChord?.label && activeChord.label !== "N"
                   ? activeChord.label
                   : "—"}
               </strong>
-            </div>
+            </button>
             <div className="player-body">
               <div className="transport">
                 <button
@@ -424,6 +432,13 @@ export function SongWorkspace({
               }}
             />
           </section>
+          {!editing && (
+            <SongChordDiagrams
+              chords={chords}
+              activeLabel={activeChord?.label}
+              onOpen={onOpenChords}
+            />
+          )}
           <div className="results-toolbar">
             <div className="results-tabs">
               <button

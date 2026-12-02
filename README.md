@@ -4,7 +4,7 @@ Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o 
 
 ## Usar la versión Windows preparada
 
-La versión actual está en `release/win32-x64-chord-rows/Mis Acordes.exe`, con letra agrupada por tramos de acordes, la interfaz simplificada y el detector armónico v2. Cierra la versión anterior antes de abrirla: ambas usan la misma biblioteca. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+La única release Windows está en `release/win32-x64/Mis Acordes.exe`. Integra el banco de acordes de guitarra, los títulos de YouTube, la letra agrupada por tramos de acordes, la interfaz simplificada y el detector armónico v2. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
 
 1. Elige un archivo o arrástralo a la ventana.
 2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
@@ -14,11 +14,15 @@ La versión actual está en `release/win32-x64-chord-rows/Mis Acordes.exe`, con 
 
 La ventana tiene una barra de herramientas y la lista de canciones a la izquierda. La hoja usa texto de 20 px, ajustable con **− / +** entre 16 y 32 px; **Secuencia** muestra u oculta la lista de cambios de acorde. Los detalles técnicos de los ajustes y avisos se despliegan cuando se necesitan.
 
+**Acordes** abre el banco local de guitarra, disponible incluso sin canciones. Incluye 60 acordes mayores, menores, de séptima, séptima mayor y séptima menor, con posiciones alternativas. Busca por cifrado o nombre español (`Cmaj7`, `Sib`, `Re bemol menor`). Los diagramas muestran dedos, cejillas, cuerdas al aire (○) y cuerdas que no se tocan (×), en afinación estándar. Despliega **Acordes de la canción** para ver sus diagramas en orden de aparición; pulsa uno para ampliarlo. La fila comienza plegada para dejar espacio a la letra, y el acorde actual del reproductor también abre su ficha. Los tipos todavía no incluidos muestran «Sin diagrama».
+
 Los renglones con acorde permanecen juntos al reducir la ventana; los largos permiten desplazamiento horizontal dentro de la hoja. El TXT conserva la misma agrupación. Este acomodo se aplica al abrir las canciones existentes, sin analizarlas otra vez ni modificar su letra guardada. Agrupa intervalos de acordes: todavía no estima límites de compás cuando un mismo acorde dura varios compases.
 
 Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Las líneas vacías y los rótulos como `CORO` se conservan; los saltos simples se reorganizan según el acorde. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
 
 El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
+
+Las nuevas descargas guardan el título del video junto con su ID. Al terminar el análisis, el título reemplaza el nombre provisional en la biblioteca y las exportaciones; se conserva al reabrir y al analizar sin conexión. Las descargas antiguas sin estos metadatos conservan su nombre, y no se consulta YouTube automáticamente para renombrarlas.
 
 ## Alcance de esta primera versión
 
@@ -53,11 +57,13 @@ cargo build -p mis-acordes --release --locked
 node scripts/package-portable.mjs
 ```
 
-Para conservar otra versión abierta, `node scripts/package-portable.mjs --variant chord-rows` crea una carpeta independiente. El paquete predeterminado continúa usando `release/win32-x64/` en Windows.
+`npm run desktop:release` compila toda la aplicación y actualiza la misma carpeta `release/win32-x64/` en Windows (una carpeta por plataforma/arquitectura). Integra los cambios de las sesiones del proyecto antes de generar la entrega. No se admiten variantes por funcionalidad. Cierra la aplicación antes de actualizar el ejecutable; si está abierto, se debe cerrar en lugar de crear otra release.
 
 La compilación directa usa recursos empaquetados y no depende de Vite al ejecutar. `npm run desktop:build` usa el CLI Tauri. La configuración del instalador Windows utiliza el instalador **offline** de WebView2; la carpeta portable necesita que WebView2 ya esté instalado. El instalador completo y la firma pública no se han publicado.
 
 Para las integraciones FFmpeg reales, define `MIS_ACORDES_TEST_RUNTIME` con la ruta absoluta de `.local/runtime` y ejecuta `cargo test -p mis-acordes-core --test native_pipeline -- --ignored`. `npm run verify:e2e` verifica el ejecutable real Windows mediante CDP en un perfil/biblioteca aislados; no simula el backend. Los diálogos nativos de selección/guardado se ejercitan mediante sus rutas IPC, no mediante clics físicos del sistema operativo.
+
+`node scripts/verify-chord-bank.mjs` verifica el banco en el ejecutable Windows: búsqueda, posiciones, teclado, diagramas de una canción real de prueba, tamaño de ventana y ausencia de solicitudes externas. Usa una biblioteca aislada y guarda evidencia en `test-results/`.
 
 CLI del mismo núcleo: `cargo run -p mis-acordes-core --bin mis-acordes-cli -- doctor`. Comandos: `import`, `analyze-file`, `analyze`, `youtube`, `list`, `show`, `export` y `settings`. Parámetros globales: `--data-dir RUTA` y `--runtime RUTA`.
 

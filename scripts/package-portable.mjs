@@ -54,11 +54,12 @@ export async function packagePortable({
   return layout;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  if (process.argv.includes("--variant"))
+    throw new Error(
+      "Las variantes de release están deshabilitadas; usa node scripts/package-portable.mjs.",
+    );
   const result = await packagePortable({
     withModel: !process.argv.includes("--without-model"),
-    variant: process.argv.includes("--variant")
-      ? (process.argv[process.argv.indexOf("--variant") + 1] ?? "")
-      : "",
   });
   console.log(
     `Portable development build: ${result.output}${result.archive ? `\nArchive: ${result.archive}` : ""}`,
