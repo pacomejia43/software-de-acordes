@@ -2,16 +2,16 @@
   "date": "2026-12-02",
   "passed": true,
   "executable": "D:\\mis-acordes\\release\\win32-x64\\Mis Acordes.exe",
-  "sha256": "8E3D9C2F0453DA352C92EC60360FE155BBF62CCED2DFA1F921FBBCDECCF0720D",
+  "sha256": "663924D2D1FCF152F3610D43424384D9ECE9B324FCE3811888E07CAA8F0AF260",
   "frontendTests": 116,
-  "rustTests": 59,
-  "packagingTests": 5,
+  "rustTests": 64,
+  "packagingTests": 17,
   "separatorPythonTests": 9,
   "separatorRuntimeTests": 5,
-  "nativeChecks": 37,
+  "nativeChecks": 35,
   "chordBankChecks": 11,
-  "nativeEvidence": "docs/verification/practice-release-windows.json",
-  "chordBankEvidence": "docs/verification/practice-release-bank-windows.json",
+  "nativeEvidence": "docs/verification/publication-native-windows.json",
+  "chordBankEvidence": "docs/verification/publication-chord-bank-windows.json",
   "comparisonEvidence": "docs/verification/local-separation-comparison.json",
   "accuracyImprovementDemonstrated": false,
   "separationDefaultEnabled": false,
@@ -40,16 +40,17 @@
     "section-markers",
     "native-PDF-ChordPro-exports"
   ],
-  "sourceCommit": "4db849c44a58ca112711284b1f3515d0273d491a",
+  "sourceCommit": "0b2c2ec8286c101ee5c4acb13788902b32cb8879",
   "deliveryStatus": "complete",
   "practiceChecks": 16,
   "realSeparatorTargetedTests": 13,
   "separatorPythonProvenance": "9 tests previously verified; Python helper unchanged by practice suite",
-  "practiceEvidence": "docs/verification/practice-release-tools-windows.json",
+  "practiceEvidence": "docs/verification/publication-practice-windows.json",
   "observedExternalRequests": 0,
   "observedJavaScriptErrors": 0,
   "bundledResourcesVerified": true,
   "nativePlatformsTested": [
     "Windows"
-  ]
+  ],
+  "nativeFixtureScope": "35 bundled checks on synthetic fixtures; private song and YouTube-cache checks are opt-in and were not rerun in this publication pass"
 }

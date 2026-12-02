@@ -1,0 +1,215 @@
+{
+  "date": "2026-12-02",
+  "sourceCommit": "0b2c2ec8286c101ee5c4acb13788902b32cb8879",
+  "releaseTag": "v0.1.0",
+  "repository": "https://github.com/rodrigo2392/mis-acordes",
+  "release": "https://github.com/rodrigo2392/mis-acordes/releases/tag/v0.1.0",
+  "runId": 46990695209,
+  "runAttempt": 2,
+  "runUrl": "https://github.com/rodrigo2392/mis-acordes/actions/runs/46990695209",
+  "platforms": [
+    {
+      "platform": "win32-x64",
+      "jobId": 143856551118,
+      "jobUrl": "https://github.com/rodrigo2392/mis-acordes/actions/runs/46990695209/job/143856551118",
+      "archive": "mis-acordes-win32-x64.zip",
+      "sha256": "e8a66d80a3b4d6b9d3efb1a2b5331ae0035824e46509db08fde93a452788d6b6",
+      "bytes": 518091605,
+      "frontendTests": 116,
+      "packagingTests": 17,
+      "rustWorkspaceTests": 64,
+      "realFfmpegIntegrationTests": 3,
+      "extractedArchiveTranscription": {
+        "passed": true,
+        "sample": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/b5907/samples/jfk.wav",
+        "sampleSha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+        "model": "Whisper small multilingual",
+        "modelSha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+        "whisperVersion": "whisper.cpp version: 1.9.6",
+        "threads": 8,
+        "threadLimit": null,
+        "durationMs": 11000,
+        "analysisElapsedMs": 6077,
+        "timedWords": 22,
+        "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "payloadFiles": 22,
+        "verifiedManifestFiles": 21
+      }
+    },
+    {
+      "platform": "linux-x64",
+      "jobId": 143864338278,
+      "jobUrl": "https://github.com/rodrigo2392/mis-acordes/actions/runs/46990695209/job/143864338278",
+      "archive": "mis-acordes-linux-x64.tar.gz",
+      "sha256": "f2d895eb6b34becc6295414c1518282dcc8d0e6c4d90f7d2a369be524ac4a41a",
+      "bytes": 454934470,
+      "frontendTests": 116,
+      "packagingTests": 17,
+      "rustWorkspaceTests": 63,
+      "realFfmpegIntegrationTests": 3,
+      "extractedArchiveTranscription": {
+        "passed": true,
+        "sample": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/b5907/samples/jfk.wav",
+        "sampleSha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+        "model": "Whisper small multilingual",
+        "modelSha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+        "whisperVersion": "whisper.cpp version: 1.9.6-dev",
+        "threads": 8,
+        "threadLimit": null,
+        "durationMs": 11000,
+        "analysisElapsedMs": 87226,
+        "timedWords": 22,
+        "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "payloadFiles": 10,
+        "verifiedManifestFiles": 9
+      }
+    },
+    {
+      "platform": "darwin-arm64",
+      "jobId": 143856551152,
+      "jobUrl": "https://github.com/rodrigo2392/mis-acordes/actions/runs/46990695209/job/143856551152",
+      "archive": "mis-acordes-darwin-arm64.tar.gz",
+      "sha256": "f5f62194bd770dca448c39de4ef5440880a22f107e5e7575431f9a865f44b759",
+      "bytes": 454932132,
+      "frontendTests": 116,
+      "packagingTests": 17,
+      "rustWorkspaceTests": 63,
+      "realFfmpegIntegrationTests": 3,
+      "extractedArchiveTranscription": {
+        "passed": true,
+        "sample": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/b5907/samples/jfk.wav",
+        "sampleSha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+        "model": "Whisper small multilingual",
+        "modelSha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+        "whisperVersion": "whisper.cpp version: 1.9.6-dev",
+        "threads": 8,
+        "threadLimit": null,
+        "durationMs": 11000,
+        "analysisElapsedMs": 147540,
+        "timedWords": 22,
+        "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "payloadFiles": 12,
+        "verifiedManifestFiles": 11
+      }
+    },
+    {
+      "platform": "darwin-x64",
+      "jobId": 143856551034,
+      "jobUrl": "https://github.com/rodrigo2392/mis-acordes/actions/runs/46990695209/job/143856551034",
+      "archive": "mis-acordes-darwin-x64.tar.gz",
+      "sha256": "d5ee69ebf734ddab9eb4dc1d47b149b6976de74abd5056bd14b5be1416254839",
+      "bytes": 455575481,
+      "frontendTests": 116,
+      "packagingTests": 17,
+      "rustWorkspaceTests": 63,
+      "realFfmpegIntegrationTests": 3,
+      "extractedArchiveTranscription": {
+        "passed": true,
+        "sample": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/b5907/samples/jfk.wav",
+        "sampleSha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+        "model": "Whisper small multilingual",
+        "modelSha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+        "whisperVersion": "whisper.cpp version: 1.9.6-dev",
+        "threads": 2,
+        "threadLimit": 2,
+        "durationMs": 11000,
+        "analysisElapsedMs": 9646,
+        "timedWords": 22,
+        "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "payloadFiles": 12,
+        "verifiedManifestFiles": 11
+      }
+    }
+  ],
+  "localInteractiveWindows": {
+    "evidence": "docs/verification/integrated-release.json",
+    "nativeChecks": 35,
+    "chordBankChecks": 11,
+    "practiceChecks": 16,
+    "externalRequests": 0,
+    "javaScriptErrors": 0
+  },
+  "readmeScreenshots": {
+    "position": "At the start, before downloads",
+    "allVisible": true,
+    "disclosureElements": false,
+    "files": [
+      "docs/images/hoja-de-acordes.png",
+      "docs/images/mezclador-local.png",
+      "docs/images/banco-de-guitarra.png"
+    ]
+  },
+  "intelWhisperEvidence": "docs/verification/intel-whisper-threads.json",
+  "limitations": [
+    "Linux/macOS have native CI builds, core tests and actual local transcription; interactive GUI validation was performed on Windows only.",
+    "Unsigned packages; macOS packages are not notarized.",
+    "FFmpeg/ffprobe are external prerequisites; YouTube additionally requires yt-dlp and Deno.",
+    "Demucs and its weights are not redistributed in public archives; existing local development separator is preserved.",
+    "Chord detection and singing transcription remain experimental; no corpus-level accuracy improvement is claimed."
+  ],
+  "publication": {
+    "verifiedAtUtc": "2026-12-02T23:26:32.473Z",
+    "publishedAt": "2026-12-02T23:25:56Z",
+    "draft": false,
+    "latest": true,
+    "tagCommit": "0b2c2ec8286c101ee5c4acb13788902b32cb8879",
+    "anonymousAccess": true,
+    "checks": [
+      {
+        "url": "https://github.com/rodrigo2392/mis-acordes/releases/tag/v0.1.0",
+        "status": 200,
+        "contentType": "text/html; charset=utf-8",
+        "contentLength": null
+      },
+      {
+        "url": "https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-win32-x64.zip",
+        "status": 200,
+        "contentType": "application/octet-stream",
+        "contentLength": "518091605"
+      },
+      {
+        "url": "https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-linux-x64.tar.gz",
+        "status": 200,
+        "contentType": "application/octet-stream",
+        "contentLength": "454934470"
+      },
+      {
+        "url": "https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-darwin-arm64.tar.gz",
+        "status": 200,
+        "contentType": "application/octet-stream",
+        "contentLength": "454932132"
+      },
+      {
+        "url": "https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-darwin-x64.tar.gz",
+        "status": 200,
+        "contentType": "application/octet-stream",
+        "contentLength": "455575481"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/hoja-de-acordes.png",
+        "status": 200,
+        "contentType": "image/png",
+        "contentLength": "68946"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/mezclador-local.png",
+        "status": 200,
+        "contentType": "image/png",
+        "contentLength": "88792"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/banco-de-guitarra.png",
+        "status": 200,
+        "contentType": "image/png",
+        "contentLength": "104172"
+      }
+    ],
+    "checksumFileVerified": true,
+    "renderedReadme": "3 images before downloads; no details/summary elements"
+  },
+  "duplicateTagRun": {
+    "runId": 46994556902,
+    "status": "cancelled",
+    "reason": "Publishing the tag queued duplicate builds of the already verified source. Canceled before publication to preserve the tested assets and their recorded hashes."
+  }
+}
