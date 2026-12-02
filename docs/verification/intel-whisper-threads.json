@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-02",
+  "platform": "darwin",
+  "arch": "x64",
+  "sourceWhisperTag": "b5907",
+  "model": "Whisper small multilingual",
+  "diagnosticRun": "https://github.com/rodrigo2392/mis-acordes/actions/runs/46988232173",
+  "cpu": [
+    {
+      "model": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+      "speed": 3190
+    },
+    {
+      "model": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+      "speed": 3190
+    },
+    {
+      "model": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+      "speed": 3190
+    },
+    {
+      "model": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+      "speed": 3190
+    }
+  ],
+  "originalCmake": [
+    "CMAKE_BUILD_TYPE:STRING=Release",
+    "CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG",
+    "CMAKE_C_FLAGS_RELEASE:STRING=-O3 -DNDEBUG",
+    "GGML_ACCELERATE:BOOL=ON",
+    "GGML_AVX:BOOL=ON",
+    "GGML_AVX2:BOOL=ON",
+    "GGML_BLAS:BOOL=ON",
+    "GGML_BLAS_VENDOR:STRING=Apple",
+    "GGML_F16C:BOOL=ON",
+    "GGML_FMA:BOOL=ON",
+    "GGML_NATIVE:BOOL=OFF",
+    "GGML_OPENMP:BOOL=OFF"
+  ],
+  "alternativeCmake": [
+    "CMAKE_BUILD_TYPE:STRING=Release",
+    "CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG",
+    "CMAKE_C_FLAGS_RELEASE:STRING=-O3 -DNDEBUG",
+    "GGML_ACCELERATE:BOOL=OFF",
+    "GGML_AVX:BOOL=ON",
+    "GGML_AVX2:BOOL=ON",
+    "GGML_BLAS:BOOL=OFF",
+    "GGML_BLAS_VENDOR:STRING=Apple",
+    "GGML_F16C:BOOL=ON",
+    "GGML_FMA:BOOL=ON",
+    "GGML_NATIVE:BOOL=OFF",
+    "GGML_OPENMP:BOOL=OFF"
+  ],
+  "tests": [
+    {
+      "label": "original-t2",
+      "elapsedMs": 4602,
+      "timedOut": false,
+      "exitCode": 0,
+      "expectedPhrase": true
+    },
+    {
+      "label": "original-t8",
+      "elapsedMs": 91593,
+      "timedOut": true,
+      "exitCode": null,
+      "expectedPhrase": false
+    },
+    {
+      "label": "wrapper-analysis-t2",
+      "elapsedMs": 5948,
+      "timedOut": false,
+      "exitCode": 0,
+      "expectedPhrase": null
+    },
+    {
+      "label": "without-accelerate-t2",
+      "elapsedMs": 8242,
+      "timedOut": false,
+      "exitCode": 0,
+      "expectedPhrase": true
+    },
+    {
+      "label": "without-accelerate-t8",
+      "elapsedMs": 91580,
+      "timedOut": true,
+      "exitCode": null,
+      "expectedPhrase": false
+    }
+  ],
+  "wrapperComparisons": [
+    {
+      "threads": 2,
+      "directElapsedMs": 4602,
+      "wrapperElapsedMs": 5948,
+      "wrapperTimedOut": false,
+      "wrapperExitCode": 0,
+      "expectedPhrase": true,
+      "segments": 1
+    }
+  ],
+  "conclusion": "In the tested Intel macOS environment, 2-thread direct and full-wrapper transcription succeeded; 8-thread direct runs timed out with and without Accelerate. Preserve backend flags and enforce at most 2 Whisper threads on macOS x86_64."
+}

@@ -1,4 +1,4 @@
-use crate::model::{LyricSegment, LyricWord};
+use crate::model::{effective_transcription_threads, LyricSegment, LyricWord};
 use anyhow::{Context, Result};
 use std::{io::Read, path::Path, sync::atomic::AtomicBool};
 pub const SMALL_MODEL_SHA256: &str =
@@ -124,7 +124,7 @@ pub fn transcribe(
         "--language".into(),
         language.into(),
         "--threads".into(),
-        threads.to_string(),
+        effective_transcription_threads(threads).to_string(),
         "--no-gpu".into(),
         "--max-len".into(),
         "160".into(),

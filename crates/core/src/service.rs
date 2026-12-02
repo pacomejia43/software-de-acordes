@@ -35,6 +35,9 @@ impl Service {
             .context("Esta biblioteca ya está abierta en otra instancia de Mis Acordes.")?;
         let store = Arc::new(Store::open(root)?);
         let mut settings = store.settings()?;
+        if transcription_thread_limit().is_some() {
+            settings.threads = effective_transcription_threads(settings.threads);
+        }
         for (target, name) in [
             (&mut settings.ffmpeg_path, "ffmpeg"),
             (&mut settings.ffprobe_path, "ffprobe"),
@@ -711,6 +714,7 @@ impl Service {
             separation,
             data_dir: self.store.root.to_string_lossy().into_owned(),
             recovery_notice: self.recovery_notice.clone(),
+            transcription_thread_limit: transcription_thread_limit(),
         })
     }
 }

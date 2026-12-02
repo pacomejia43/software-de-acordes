@@ -346,9 +346,10 @@ impl Store {
     }
 
     pub fn save_settings(&self, settings: &Settings) -> Result<()> {
+        let max_threads = transcription_thread_limit().unwrap_or(64);
         anyhow::ensure!(
-            settings.threads > 0 && settings.threads <= 64,
-            "Usa entre 1 y 64 hilos."
+            settings.threads > 0 && settings.threads <= max_threads,
+            "Usa entre 1 y {max_threads} hilos."
         );
         anyhow::ensure!(
             settings.language == "auto"

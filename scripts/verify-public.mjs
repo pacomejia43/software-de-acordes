@@ -249,7 +249,21 @@ export async function verifyPublic({
       );
     }
     const version = await run("whisper-version", whisper.path, ["--version"]);
-    await run("settings", cli, [...baseArgs, "settings", "--language", "en"]);
+    const configured = JSON.parse(
+      (
+        await run("settings", cli, [
+          ...baseArgs,
+          "settings",
+          "--language",
+          "en",
+        ])
+      ).stdout,
+    );
+    if (doctor.transcription_thread_limit != null)
+      assert(
+        configured.threads <= doctor.transcription_thread_limit,
+        "Saved CPU threads must respect the platform's transcription limit",
+      );
     const response = await fetch(sampleUrl);
     assert(
       response.ok && response.body,
@@ -257,10 +271,12 @@ export async function verifyPublic({
     );
     const sample = path.join(work, "jfk.wav");
     await pipeline(Readable.fromWeb(response.body), createWriteStream(sample));
+    const analysisStarted = Date.now();
     const song = JSON.parse(
       (await run("analysis", cli, [...baseArgs, "analyze-file", sample]))
         .stdout,
     );
+    const analysisElapsedMs = Date.now() - analysisStarted;
     const transcript = song.lyrics
       .map((segment) => segment.text)
       .join(" ")
@@ -299,6 +315,9 @@ export async function verifyPublic({
       sampleSha256: await hash(sample),
       songId: song.id,
       durationMs: song.duration_ms,
+      analysisElapsedMs,
+      threads: configured.threads,
+      transcriptionThreadLimit: doctor.transcription_thread_limit ?? null,
       lyricSegments: song.lyrics.length,
       timedWords: song.lyrics.reduce(
         (total, segment) => total + segment.words.length,

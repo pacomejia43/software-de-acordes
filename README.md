@@ -71,6 +71,8 @@ brew install ffmpeg
 
 Extrae el archivo de tu arquitectura y abre **Mis Acordes.app**. Puedes moverla a Aplicaciones. Si no detecta FFmpeg al abrir desde Finder, selecciona `ffmpeg` y `ffprobe` en Ajustes: Homebrew suele instalarlos en `/opt/homebrew/bin` (Apple Silicon) o `/usr/local/bin` (Intel). Al ser una aplicación sin firmar, macOS puede pedir confirmación: usa clic derecho → **Abrir**, o la opción **Abrir igualmente** en Privacidad y seguridad si el sistema la ofrece.
 
+La transcripción en Mac Intel usa hasta dos hilos de CPU para evitar un bloqueo reproducido con ocho. Ajustes muestra ese límite; las demás plataformas conservan su configuración.
+
 ### YouTube y modelos
 
 Para importar un enlace de YouTube instala también [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) y [Deno](https://docs.deno.com/runtime/getting_started/installation/), y hazlos accesibles en el `PATH` o selecciona sus ejecutables en Ajustes. Activa las descargas en la aplicación y pega la URL de un video individual. Se conserva su título junto al audio.

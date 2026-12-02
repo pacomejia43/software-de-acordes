@@ -98,6 +98,7 @@ export interface ToolStatus {
   detail: string;
 }
 export interface Diagnostics {
+  transcription_thread_limit?: number | null;
   tools: ToolStatus[];
   model: ToolStatus;
   separation: ToolStatus;

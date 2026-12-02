@@ -3,6 +3,43 @@ use serde::{Deserialize, Serialize};
 pub const MAX_DURATION_MS: u64 = 60 * 60 * 1000;
 pub const MAX_SOURCE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
+pub const fn transcription_thread_limit() -> Option<usize> {
+    if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+        Some(2)
+    } else {
+        None
+    }
+}
+
+pub fn effective_transcription_threads(requested: usize) -> usize {
+    bound_transcription_threads(requested, transcription_thread_limit())
+}
+
+fn bound_transcription_threads(requested: usize, limit: Option<usize>) -> usize {
+    requested.clamp(1, limit.unwrap_or(64))
+}
+
+#[cfg(test)]
+mod transcription_thread_tests {
+    use super::*;
+
+    #[test]
+    fn mac_intel_limit_caps_legacy_requests_and_keeps_a_single_thread() {
+        assert_eq!(bound_transcription_threads(8, Some(2)), 2);
+        assert_eq!(bound_transcription_threads(32, Some(2)), 2);
+        assert_eq!(bound_transcription_threads(1, Some(2)), 1);
+        assert_eq!(bound_transcription_threads(0, Some(2)), 1);
+    }
+
+    #[test]
+    fn other_platforms_keep_their_requested_threads_up_to_the_existing_ceiling() {
+        assert_eq!(bound_transcription_threads(8, None), 8);
+        assert_eq!(bound_transcription_threads(32, None), 32);
+        assert_eq!(bound_transcription_threads(64, None), 64);
+        assert_eq!(bound_transcription_threads(80, None), 64);
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -32,7 +69,7 @@ impl Default for Settings {
             deno_path: String::new(),
             separate_sources: false,
             separator_path: String::new(),
-            threads: 8,
+            threads: effective_transcription_threads(8),
         }
     }
 }
@@ -178,6 +215,8 @@ pub struct Diagnostics {
     pub separation: ToolStatus,
     pub data_dir: String,
     pub recovery_notice: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcription_thread_limit: Option<usize>,
 }
 
 impl SongDocument {

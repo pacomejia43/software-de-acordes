@@ -17,6 +17,7 @@ export function SettingsDialog({
   onChanged: () => Promise<void>;
   notify: (m: string, e?: boolean) => void;
 }) {
+  const threadLimit = diagnostics.transcription_thread_limit ?? 64;
   const [draft, setDraft] = useState(settings);
   const [busy, setBusy] = useState(false);
   const chooseModel = async () => {
@@ -226,12 +227,17 @@ export function SettingsDialog({
                   className="text-input"
                   type="number"
                   min={1}
-                  max={64}
+                  max={threadLimit}
                   value={draft.threads}
                   onChange={(e) =>
                     setDraft({ ...draft, threads: Number(e.target.value) })
                   }
                 />
+                {diagnostics.transcription_thread_limit != null && (
+                  <span className="muted">
+                    Máximo de esta plataforma: {threadLimit} hilos.
+                  </span>
+                )}
               </label>
             </div>
           </section>
@@ -299,7 +305,7 @@ export function SettingsDialog({
             disabled={
               busy ||
               draft.threads < 1 ||
-              draft.threads > 64 ||
+              draft.threads > threadLimit ||
               !Number.isInteger(draft.threads)
             }
             onClick={() => void persist()}
