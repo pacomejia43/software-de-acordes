@@ -1,0 +1,124 @@
+use mis_acordes_core::{model::*, store::Store};
+
+fn analysis() -> AnalysisResult {
+    AnalysisResult {
+        duration_ms: 2000,
+        lyrics: vec![LyricSegment {
+            start_ms: 200,
+            end_ms: 1800,
+            text: "Una canción".into(),
+            words: vec![],
+        }],
+        chords: vec![ChordSegment {
+            start_ms: 0,
+            end_ms: 2000,
+            root: Some(0),
+            quality: Some("major".into()),
+            label: "C".into(),
+            score: 0.9,
+            evidence_kind: "harmonic".into(),
+            engine_version: "test".into(),
+            lyric_anchor: None,
+        }],
+        warnings: vec![],
+        analysis: serde_json::json!({"engine": "test"}),
+    }
+}
+
+#[test]
+fn reopens_unicode_project_and_preserves_originals_after_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Música de José");
+    let store = Store::open(&root).unwrap();
+    let song = store.create_song("Mi canción", "local").unwrap();
+    let song = store.save_analysis(&song.id, analysis()).unwrap();
+    let mut chords = song.chords.clone();
+    chords[0].label = "Am7".into();
+    let saved = store
+        .save_edits(
+            &song.id,
+            song.revision,
+            Edits {
+                chords: Some(chords),
+                lyrics: None,
+            },
+        )
+        .unwrap();
+    drop(store);
+    let store = Store::open(&root).unwrap();
+    let reopened = store.load_song(&saved.id).unwrap();
+    assert_eq!(reopened.chords[0].label, "C");
+    assert_eq!(reopened.edits.chords.unwrap()[0].label, "Am7");
+    assert!(reopened.revision > song.revision);
+    assert_eq!(store.list_songs().unwrap().len(), 1);
+}
+
+#[test]
+fn rejects_overlapping_out_of_bounds_and_nonfinite_edits_without_losing_saved_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Prueba", "local").unwrap();
+    let song = store.save_analysis(&song.id, analysis()).unwrap();
+    for bad in ["bounds", "overlap", "nan", "empty"] {
+        let mut chords = song.chords.clone();
+        match bad {
+            "bounds" => chords[0].end_ms = 2001,
+            "overlap" => chords.push(chords[0].clone()),
+            "nan" => chords[0].score = f32::NAN,
+            _ => chords[0].label.clear(),
+        }
+        assert!(
+            store
+                .save_edits(
+                    &song.id,
+                    song.revision,
+                    Edits {
+                        chords: Some(chords),
+                        lyrics: None
+                    }
+                )
+                .is_err(),
+            "{bad}"
+        );
+    }
+    assert_eq!(store.load_song(&song.id).unwrap().revision, song.revision);
+}
+
+#[test]
+fn rejects_stale_revision_and_traversal_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Prueba", "local").unwrap();
+    let ready = store.save_analysis(&song.id, analysis()).unwrap();
+    assert!(store
+        .save_edits(&song.id, song.revision, Edits::default())
+        .is_err());
+    assert!(store.load_song("../outside").is_err());
+    assert_eq!(store.load_song(&song.id).unwrap().revision, ready.revision);
+}
+
+#[test]
+fn reanalysis_keeps_edited_revision_and_does_not_overwrite_corrections() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Prueba", "local").unwrap();
+    let ready = store.save_analysis(&song.id, analysis()).unwrap();
+    let edit = store
+        .save_edits(
+            &song.id,
+            ready.revision,
+            Edits {
+                lyrics: Some(vec![LyricSegment {
+                    start_ms: 100,
+                    end_ms: 1500,
+                    text: "Mi corrección".into(),
+                    words: vec![],
+                }]),
+                chords: None,
+            },
+        )
+        .unwrap();
+    let next = store.save_analysis(&song.id, analysis()).unwrap();
+    assert_eq!(next.edits.lyrics.unwrap()[0].text, "Mi corrección");
+    assert!(store.revisions(&song.id).unwrap().contains(&edit.revision));
+}

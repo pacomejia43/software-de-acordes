@@ -1,0 +1,53 @@
+name: Desktop native builds
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update; sudo apt-get install -y build-essential cmake ffmpeg libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf
+      - name: macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg cmake
+      - name: Windows dependencies
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force -Path '.local/downloads' | Out-Null
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile '.local/downloads/ffmpeg.zip'
+          Expand-Archive '.local/downloads/ffmpeg.zip' -DestinationPath '.local/ffmpeg' -Force
+          $ffmpegBin = (Get-ChildItem '.local/ffmpeg' -Filter ffmpeg.exe -Recurse | Select-Object -First 1).Directory.FullName
+          $ffmpegBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: npm ci
+      - run: node scripts/prepare-runtime.mjs
+      - run: npm test
+      - run: npm run build
+      - run: cargo test --workspace --locked
+      - run: cargo build -p mis-acordes --release --locked
+      - name: Actual FFmpeg integration
+        run: |
+          $env:MIS_ACORDES_TEST_RUNTIME = Join-Path $PWD '.local/runtime'
+          cargo test -p mis-acordes-core --test native_pipeline -- --ignored
+      - run: node scripts/package-portable.mjs --without-model
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mis-acordes-${{ matrix.os }}
+          path: release/

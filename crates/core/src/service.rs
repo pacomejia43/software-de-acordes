@@ -1,0 +1,494 @@
+use crate::{chords, lyrics, media};
+use crate::{model::*, store::Store};
+use anyhow::{Context, Result};
+use std::{
+    fs::OpenOptions,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+};
+
+#[derive(Clone)]
+struct ActiveJob {
+    progress: Progress,
+    cancel: Arc<AtomicBool>,
+}
+pub struct Service {
+    pub store: Arc<Store>,
+    active: Mutex<Option<ActiveJob>>,
+    recovery_notice: Option<String>,
+    _lock: std::fs::File,
+}
+
+impl Service {
+    pub fn new(root: &Path, runtime: &Path) -> Result<Self> {
+        std::fs::create_dir_all(root)?;
+        let lock = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(root.join("application.lock"))?;
+        fs2::FileExt::try_lock_exclusive(&lock)
+            .context("Esta biblioteca ya está abierta en otra instancia de Mis Acordes.")?;
+        let store = Arc::new(Store::open(root)?);
+        let mut settings = store.settings()?;
+        for (target, name) in [
+            (&mut settings.ffmpeg_path, "ffmpeg"),
+            (&mut settings.ffprobe_path, "ffprobe"),
+            (&mut settings.whisper_path, "whisper-cli"),
+            (&mut settings.ytdlp_path, "yt-dlp"),
+            (&mut settings.deno_path, "deno"),
+        ] {
+            if target.is_empty() {
+                *target = find_tool(runtime, name)
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+            }
+        }
+        if settings.model_path.is_empty() {
+            for path in [
+                root.join("models/ggml-small.bin"),
+                runtime.join("models/ggml-small.bin"),
+                runtime
+                    .parent()
+                    .unwrap_or(runtime)
+                    .join("models/ggml-small.bin"),
+            ] {
+                if lyrics::validate_model(&path).is_ok() {
+                    settings.model_path = path.to_string_lossy().into_owned();
+                    break;
+                }
+            }
+        }
+        store.save_settings(&settings)?;
+        let pending = root.join("pending-job.json");
+        let recovery_notice = if pending.is_file() {
+            let _ = std::fs::remove_file(&pending);
+            Some("El análisis anterior se interrumpió. La canción y sus revisiones están guardadas; puedes volver a analizarla.".into())
+        } else {
+            None
+        };
+        Ok(Self {
+            store,
+            active: Mutex::new(None),
+            recovery_notice,
+            _lock: lock,
+        })
+    }
+
+    pub fn begin_job(&self, id: &str) -> Result<Progress> {
+        self.store.load_song(id)?;
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|_| anyhow::anyhow!("No se pudo reservar el análisis."))?;
+        anyhow::ensure!(
+            active.is_none(),
+            "Ya hay un análisis en curso. Espera o cancélalo antes de iniciar otro."
+        );
+        let progress = Progress {
+            job_id: uuid::Uuid::new_v4().to_string(),
+            song_id: id.into(),
+            stage: "queued".into(),
+            fraction: 0.0,
+            message: "Preparando el análisis local".into(),
+        };
+        std::fs::write(
+            self.store.root.join("pending-job.json"),
+            serde_json::to_vec(&progress)?,
+        )?;
+        *active = Some(ActiveJob {
+            progress: progress.clone(),
+            cancel: Arc::new(AtomicBool::new(false)),
+        });
+        Ok(progress)
+    }
+
+    pub fn run_job(
+        &self,
+        job_id: &str,
+        with_lyrics: bool,
+        callback: &dyn Fn(Progress),
+    ) -> Result<SongDocument> {
+        let job = self
+            .active
+            .lock()
+            .map_err(|_| anyhow::anyhow!("No se pudo abrir el trabajo."))?
+            .as_ref()
+            .filter(|j| j.progress.job_id == job_id)
+            .cloned()
+            .context("El trabajo ya no está activo.")?;
+        let _release = JobRelease {
+            service: self,
+            id: job_id.into(),
+        };
+        let emit = |stage: &str, fraction: f32, message: &str| {
+            let p = Progress {
+                job_id: job_id.into(),
+                song_id: job.progress.song_id.clone(),
+                stage: stage.into(),
+                fraction,
+                message: message.into(),
+            };
+            if let Ok(mut active) = self.active.lock() {
+                if let Some(j) = active.as_mut() {
+                    if j.progress.job_id == job_id {
+                        j.progress = p.clone();
+                    }
+                }
+            }
+            callback(p);
+        };
+        let check = || -> Result<()> {
+            anyhow::ensure!(!job.cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
+            Ok(())
+        };
+        let result = (|| {
+            check()?;
+            let song = self.store.load_song(&job.progress.song_id)?;
+            let settings = self.store.settings()?;
+            let dir = self.store.song_dir(&song.id)?;
+            let work = tempfile::Builder::new().prefix(".work-").tempdir_in(&dir)?;
+            let source = dir.join("source");
+            if !source.is_file() {
+                anyhow::ensure!(
+                    song.source.starts_with("https://"),
+                    "No se encuentra la copia local de esta canción. Vuelve a importar el archivo."
+                );
+                anyhow::ensure!(
+                    !settings.offline,
+                    "El modo sin conexión está activo. Desactívalo para descargar de YouTube."
+                );
+                emit("downloading", 0.04, "Descargando el audio de YouTube");
+                let downloaded = media::download(
+                    Path::new(&settings.ytdlp_path),
+                    Path::new(&settings.deno_path),
+                    &song.source,
+                    work.path(),
+                    &job.cancel,
+                )?;
+                let hash =
+                    media::copy_with_hash(&downloaded, &source, MAX_SOURCE_BYTES, &job.cancel)?;
+                std::fs::write(dir.join("source.sha256"), hash)?;
+            }
+            check()?;
+            emit("preparing", 0.12, "Comprobando y preparando el audio");
+            let probed = media::probe(
+                Path::new(&settings.ffprobe_path),
+                &source,
+                work.path(),
+                &job.cancel,
+            )?;
+            let needed = probed * 253 + 64 * 1024 * 1024;
+            anyhow::ensure!(fs2::available_space(&dir)?>needed,"No hay espacio suficiente para preparar el audio (se necesitan aproximadamente {} MB).",needed/(1024*1024));
+            let playback = work.path().join("playback.wav");
+            let harmony = work.path().join("harmony.wav");
+            media::convert(
+                Path::new(&settings.ffmpeg_path),
+                &source,
+                &playback,
+                44100,
+                2,
+                work.path(),
+                &job.cancel,
+            )?;
+            emit(
+                "preparing",
+                0.24,
+                "Preparando la señal para el análisis musical",
+            );
+            media::convert(
+                Path::new(&settings.ffmpeg_path),
+                &source,
+                &harmony,
+                22050,
+                1,
+                work.path(),
+                &job.cancel,
+            )?;
+            let wav = hound::WavReader::open(&playback)?;
+            let duration_ms = (wav.duration() as u64 * 1000 / wav.spec().sample_rate as u64).max(1);
+            let mut warnings = vec![];
+            emit(
+                "analyzing",
+                0.35,
+                "Escuchando la armonía · análisis en tu equipo",
+            );
+            let mut detected = match chords::analyze_wav(&harmony, &job.cancel, &|f| {
+                emit(
+                    "analyzing",
+                    0.35 + f * 0.30,
+                    "Detectando acordes mayores y menores",
+                )
+            }) {
+                Ok(chords) => chords,
+                Err(e) => {
+                    check()?;
+                    warnings.push(format!("No se pudieron detectar los acordes: {e:#}"));
+                    vec![]
+                }
+            };
+            for chord in &mut detected {
+                chord.end_ms = chord.end_ms.min(duration_ms);
+            }
+            detected.retain(|c| c.start_ms < c.end_ms);
+            check()?;
+            let mut transcription = vec![];
+            if with_lyrics {
+                emit(
+                    "transcribing",
+                    0.72,
+                    "Transcribiendo la letra con Whisper local · CPU",
+                );
+                let speech = work.path().join("speech.wav");
+                let transcribed = (|| {
+                    lyrics::validate_model(Path::new(&settings.model_path))?;
+                    media::convert(
+                        Path::new(&settings.ffmpeg_path),
+                        &source,
+                        &speech,
+                        16000,
+                        1,
+                        work.path(),
+                        &job.cancel,
+                    )?;
+                    lyrics::transcribe(
+                        Path::new(&settings.whisper_path),
+                        Path::new(&settings.model_path),
+                        &speech,
+                        work.path(),
+                        duration_ms,
+                        &settings.language,
+                        settings.threads,
+                        &job.cancel,
+                    )
+                })();
+                match transcribed {
+                    Ok(text) => transcription = text,
+                    Err(e) => {
+                        check()?;
+                        warnings.push(format!(
+                            "Los acordes están disponibles; la letra no pudo transcribirse: {e:#}"
+                        ));
+                    }
+                }
+                if transcription.is_empty() && warnings.is_empty() {
+                    warnings.push("No se detectó letra. Puede ser un pasaje instrumental o una transcripción sin resultado.".into());
+                }
+            }
+            check()?;
+            emit(
+                "saving",
+                0.94,
+                "Guardando el resultado en la biblioteca local",
+            );
+            let waveform = waveform(&harmony).unwrap_or_default();
+            let hash = std::fs::read_to_string(dir.join("source.sha256")).unwrap_or_default();
+            std::fs::rename(&playback, dir.join("playback.wav"))?;
+            self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"waveform":waveform,"experimental":true})})
+        })();
+        match &result {
+            Ok(song) => emit(
+                if song.warnings.is_empty() {
+                    "completed"
+                } else {
+                    "completed_with_warnings"
+                },
+                1.0,
+                "Análisis guardado",
+            ),
+            Err(e) => emit(
+                if job.cancel.load(Ordering::Relaxed) {
+                    "cancelled"
+                } else {
+                    "failed"
+                },
+                0.0,
+                &format!("{e:#}"),
+            ),
+        }
+        result
+    }
+
+    pub fn cancel(&self, job_id: &str) -> Result<()> {
+        let active = self
+            .active
+            .lock()
+            .map_err(|_| anyhow::anyhow!("No se pudo cancelar el trabajo."))?;
+        let job = active
+            .as_ref()
+            .filter(|j| j.progress.job_id == job_id)
+            .context("El trabajo ya terminó.")?;
+        job.cancel.store(true, Ordering::Relaxed);
+        Ok(())
+    }
+    pub fn cancel_all(&self) {
+        if let Ok(active) = self.active.lock() {
+            if let Some(job) = active.as_ref() {
+                job.cancel.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+    pub fn current_job(&self) -> Result<Option<Progress>> {
+        Ok(self
+            .active
+            .lock()
+            .map_err(|_| anyhow::anyhow!("No se pudo consultar el trabajo."))?
+            .as_ref()
+            .map(|j| j.progress.clone()))
+    }
+
+    pub fn import_file(&self, source: &Path) -> Result<SongDocument> {
+        let meta = std::fs::metadata(source).context("El archivo seleccionado no existe.")?;
+        anyhow::ensure!(
+            meta.is_file() && meta.len() > 0 && meta.len() <= MAX_SOURCE_BYTES,
+            "El archivo está vacío o supera 2 GiB."
+        );
+        let title = source
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let song = self.store.create_song(
+            &title,
+            &source.file_name().unwrap_or_default().to_string_lossy(),
+        )?;
+        let dir = self.store.song_dir(&song.id)?;
+        let hash = media::copy_with_hash(
+            source,
+            &dir.join("source"),
+            MAX_SOURCE_BYTES,
+            &AtomicBool::new(false),
+        )?;
+        std::fs::write(dir.join("source.sha256"), hash)?;
+        Ok(song)
+    }
+
+    pub fn import_youtube(&self, url: &str) -> Result<SongDocument> {
+        anyhow::ensure!(
+            !self.store.settings()?.offline,
+            "Desactiva el modo sin conexión para importar de YouTube."
+        );
+        let url = media::validate_youtube_url(url)?;
+        self.store.create_song(
+            &format!("YouTube · {}", url.split("v=").last().unwrap_or("video")),
+            &url,
+        )
+    }
+
+    pub fn import_model(&self, path: &Path) -> Result<Settings> {
+        lyrics::validate_model(path)?;
+        let destination = self.store.root.join("models").join(
+            path.file_name()
+                .context("El modelo no tiene nombre de archivo.")?,
+        );
+        if path != destination {
+            media::copy_with_hash(
+                path,
+                &destination,
+                4 * 1024 * 1024 * 1024,
+                &AtomicBool::new(false),
+            )?;
+        }
+        let mut settings = self.store.settings()?;
+        settings.model_path = destination.to_string_lossy().into_owned();
+        self.store.save_settings(&settings)?;
+        Ok(settings)
+    }
+
+    pub fn diagnostics(&self) -> Result<Diagnostics> {
+        let settings = self.store.settings()?;
+        let tools = [
+            ("FFmpeg", &settings.ffmpeg_path),
+            ("FFprobe", &settings.ffprobe_path),
+            ("Whisper", &settings.whisper_path),
+            ("yt-dlp", &settings.ytdlp_path),
+            ("Deno", &settings.deno_path),
+        ]
+        .into_iter()
+        .map(|(name, path)| ToolStatus {
+            name: name.into(),
+            path: path.clone(),
+            available: Path::new(path).is_file(),
+            detail: if Path::new(path).is_file() {
+                "Disponible en disco"
+            } else {
+                "Selecciona el ejecutable local"
+            }
+            .into(),
+        })
+        .collect();
+        let model_result = lyrics::validate_model(Path::new(&settings.model_path));
+        let model = ToolStatus {
+            name: "Modelo Whisper".into(),
+            path: settings.model_path,
+            available: model_result.is_ok(),
+            detail: model_result
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| "GGML local · procesamiento por CPU".into()),
+        };
+        Ok(Diagnostics {
+            tools,
+            model,
+            data_dir: self.store.root.to_string_lossy().into_owned(),
+            recovery_notice: self.recovery_notice.clone(),
+        })
+    }
+}
+
+struct JobRelease<'a> {
+    service: &'a Service,
+    id: String,
+}
+impl Drop for JobRelease<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut active) = self.service.active.lock() {
+            if active
+                .as_ref()
+                .is_some_and(|j| j.progress.job_id == self.id)
+            {
+                *active = None;
+                let _ = std::fs::remove_file(self.service.store.root.join("pending-job.json"));
+            }
+        }
+    }
+}
+
+fn find_tool(runtime: &Path, name: &str) -> Option<PathBuf> {
+    let file = format!("{name}{}", if cfg!(windows) { ".exe" } else { "" });
+    for path in [
+        runtime.join(&file),
+        runtime.join("whisper/Release").join(&file),
+        runtime.join("whisper/bin").join(&file),
+        runtime.join("whisper").join(&file),
+    ] {
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    std::env::var_os("PATH").and_then(|path| {
+        std::env::split_paths(&path)
+            .map(|p| p.join(&file))
+            .find(|p| p.is_file())
+    })
+}
+
+fn waveform(path: &Path) -> Result<Vec<f32>> {
+    let mut wav = hound::WavReader::open(path)?;
+    let total = wav.duration() as usize;
+    let mut out = vec![0.0f32; 320];
+    for (i, sample) in wav.samples::<i16>().enumerate() {
+        let value = (sample? as f32 / 32768.0).abs();
+        let index = (i * 320 / total.max(1)).min(319);
+        out[index] = out[index].max(value);
+    }
+    let peak = out.iter().copied().fold(0.0, f32::max).max(0.001);
+    for value in &mut out {
+        *value = (*value / peak).sqrt();
+    }
+    Ok(out)
+}

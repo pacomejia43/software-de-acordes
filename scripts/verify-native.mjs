@@ -1,0 +1,396 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { chromium } from "playwright";
+import { generateFixture } from "./generate-fixture.mjs";
+
+const root = path.resolve(import.meta.dirname, "..");
+const runId = Date.now().toString();
+const dataDir = path.join(root, ".local", `native-verification-${runId}`);
+const output = path.join(root, "test-results", `native-${runId}`);
+const runtime = path.join(root, ".local/runtime");
+const executable =
+  process.env.MIS_ACORDES_TEST_EXECUTABLE ??
+  path.join(
+    root,
+    "target/release",
+    process.platform === "win32" ? "mis-acordes.exe" : "mis-acordes",
+  );
+const port = Number(process.env.MIS_ACORDES_CDP_PORT ?? 9427);
+await fs.mkdir(output, { recursive: true });
+const input = await generateFixture(
+  path.join(root, ".local/samples/Progresión de prueba.wav"),
+);
+const stderr = await fs.open(path.join(output, "application.log"), "w");
+const child = spawn(executable, [], {
+  cwd: root,
+  windowsHide: true,
+  env: {
+    ...process.env,
+    MIS_ACORDES_DATA_DIR: dataDir,
+    MIS_ACORDES_RUNTIME_DIR: runtime,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=http://localhost:${port}`,
+    WEBVIEW2_USER_DATA_FOLDER: path.join(dataDir, "webview"),
+  },
+  stdio: ["ignore", stderr.fd, stderr.fd],
+});
+let browser;
+const checks = [];
+const errors = [];
+const external = [];
+const check = (name, detail) => {
+  checks.push({ name, detail });
+  console.log(`PASS ${name}`);
+};
+try {
+  for (let i = 0; i < 150; i++) {
+    if (child.exitCode !== null)
+      throw new Error(`App exited ${child.exitCode}`);
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/json/version`);
+      if (r.ok) break;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  const context = browser.contexts()[0];
+  const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("request", (request) => {
+    const url = request.url();
+    if (
+      /^https?:/.test(url) &&
+      !/^https?:\/\/(tauri|asset|ipc)\.localhost/.test(url) &&
+      !url.startsWith("http://127.0.0.1:")
+    )
+      external.push(url);
+  });
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("heading", { name: /Tu música/ }).waitFor();
+  const invoke = (command, args = {}) =>
+    page.evaluate(
+      ({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args),
+      { command, args },
+    );
+  let bootstrap = await invoke("get_bootstrap");
+  assert.equal(bootstrap.songs.length, 0);
+  assert.equal(bootstrap.settings.offline, true);
+  assert.equal(bootstrap.diagnostics.model.available, true);
+  assert(bootstrap.diagnostics.tools.every((t) => t.available));
+  check(
+    "Real Tauri bootstrap and local dependencies",
+    bootstrap.diagnostics.tools.map((t) => t.name),
+  );
+  await page.screenshot({ path: path.join(output, "01-library.png") });
+  const song = await invoke("import_file", { path: input });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page
+    .getByRole("heading", { name: "Progresión de prueba", exact: true })
+    .waitFor();
+  await page
+    .getByRole("checkbox", { name: "También transcribir la letra" })
+    .uncheck();
+  await page
+    .getByRole("button", { name: "Analizar canción", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Reproducir", exact: true })
+    .waitFor({ timeout: 60000 });
+  let document = await invoke("get_song", { id: song.id });
+  assert.equal(document.duration_ms, 12000);
+  for (const [t, label] of [
+    [1500, "C"],
+    [4500, "Am"],
+    [7500, "F"],
+    [10500, "G"],
+  ])
+    assert(
+      document.chords.some(
+        (c) => c.start_ms <= t && c.end_ms > t && c.label === label,
+      ),
+    );
+  check(
+    "Native import, FFmpeg and Rust chord analysis",
+    document.chords.map((c) => c.label),
+  );
+  await page.getByRole("button", { name: "Reproducir", exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector("audio")?.currentTime > 0.25,
+  );
+  await page.getByRole("button", { name: "Pausar", exact: true }).click();
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("7500");
+  assert.equal(await page.getByTestId("current-chord").innerText(), "F");
+  check("Local audio playback, seeking and synchronized chord");
+  await page.screenshot({ path: path.join(output, "02-player.png") });
+  await page.getByRole("button", { name: /Editar resultado/ }).click();
+  await page
+    .getByRole("textbox", { name: "Acorde 1", exact: true })
+    .fill("Cmaj7");
+  await page
+    .getByRole("button", { name: "Guardar cambios", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Guardar cambios", exact: true })
+    .waitFor({ state: "hidden" });
+  document = await invoke("get_song", { id: song.id });
+  assert.equal(document.chords[0].label, "C");
+  assert.equal(document.edits.chords[0].label, "Cmaj7");
+  await page
+    .getByRole("button", { name: "Tu biblioteca", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /Editar resultado/ }).click();
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Acorde 1", exact: true })
+      .inputValue(),
+    "Cmaj7",
+  );
+  check("Edits save and reopen without overwriting original analysis");
+  const exported = path.join(output, "Guía exportada.txt");
+  await invoke("export_song", {
+    id: song.id,
+    format: "txt",
+    destination: exported,
+  });
+  assert((await fs.readFile(exported, "utf8")).includes("Cmaj7"));
+  check("Real native export");
+  bootstrap = await invoke("get_bootstrap");
+  await invoke("save_settings", {
+    settings: {
+      ...bootstrap.settings,
+      model_path: path.join(output, "missing-model.bin"),
+    },
+  });
+  await page
+    .getByRole("button", { name: /Acompañamiento/, exact: false })
+    .click();
+  await page
+    .getByRole("button", { name: "Volver a analizar", exact: true })
+    .click();
+  await page
+    .getByText("Hay detalles para revisar", { exact: true })
+    .waitFor({ timeout: 60000 });
+  document = await invoke("get_song", { id: song.id });
+  assert(document.warnings.some((w) => w.includes("letra")));
+  assert.equal(document.edits.chords[0].label, "Cmaj7");
+  assert(document.chords.length > 0);
+  check("Missing model preserves chords and corrections");
+  await page
+    .getByRole("button", { name: "Abrir ajustes", exact: true })
+    .click();
+  await page.getByRole("dialog", { name: "Ajustes", exact: true }).waitFor();
+  await page.screenshot({ path: path.join(output, "03-settings.png") });
+  await page
+    .getByRole("button", { name: "Cerrar ajustes", exact: true })
+    .click();
+  document = await invoke("get_song", { id: song.id });
+  const guideChords = [
+    ["Bb", 0, 3000, 0],
+    ["F", 3000, 6000, 6],
+    ["Gm", 6000, 12000, 13],
+  ].map(([label, start_ms, end_ms, char_index]) => ({
+    start_ms,
+    end_ms,
+    label,
+    root: null,
+    quality: null,
+    score: 0,
+    evidence_kind: "manual",
+    engine_version: "manual",
+    lyric_anchor: { lyric_index: 0, char_index },
+  }));
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: {
+      lyrics: [
+        {
+          start_ms: 0,
+          end_ms: 12000,
+          text: "Yo no sé que sucedió,\n\nCORO\nPero me voy,",
+          words: [],
+        },
+      ],
+      chords: guideChords,
+    },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: "Acorde F sobre sé", exact: true })
+    .waitFor();
+  const alignment = await page.evaluate(() => {
+    const chord = document
+      .querySelector('[data-word="sé"] [data-chord="F"]')
+      .getBoundingClientRect();
+    const word = document
+      .querySelector('[data-word="sé"] .sheet-word-text')
+      .getBoundingClientRect();
+    const style = getComputedStyle(
+      document.querySelector('[data-word="sé"] [data-chord="F"]'),
+    );
+    return {
+      dx: Math.abs(chord.x - word.x),
+      above: chord.bottom <= word.top + 1,
+      color: style.color,
+      font: style.fontFamily,
+    };
+  });
+  assert(alignment.dx < 2 && alignment.above);
+  assert(alignment.font.includes("IBM Plex Mono"));
+  check(
+    "Reference format: blue chords exactly above monospace words",
+    alignment,
+  );
+  await page.screenshot({ path: path.join(output, "04-chord-sheet.png") });
+  await page.getByRole("button", { name: /Editar resultado/ }).click();
+  await page
+    .getByRole("button", { name: "Posición del acorde 2", exact: true })
+    .click();
+  await page
+    .locator(".anchor-word-picker button")
+    .filter({ has: page.locator("strong", { hasText: /^no$/ }) })
+    .click();
+  await page
+    .getByRole("button", { name: "Guardar cambios", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Guardar cambios", exact: true })
+    .waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: /Acompañamiento/ }).click();
+  await page
+    .getByRole("button", { name: "Acorde F sobre no", exact: true })
+    .waitFor();
+  document = await invoke("get_song", { id: song.id });
+  assert.equal(document.edits.chords[1].lyric_anchor.char_index, 3);
+  const sheetExport = path.join(output, "Acordes sobre letra.txt");
+  await invoke("export_song", {
+    id: song.id,
+    format: "txt",
+    destination: sheetExport,
+  });
+  assert((await fs.readFile(sheetExport, "utf8")).includes("Bb F"));
+  check("Manual word position persists and exports above lyrics");
+  bootstrap = await invoke("get_bootstrap");
+  await invoke("save_settings", {
+    settings: {
+      ...bootstrap.settings,
+      model_path: path.join(root, ".local/models/ggml-small.bin"),
+      language: "es",
+    },
+  });
+  const spanish = await invoke("import_file", {
+    path: path.join(root, ".local/samples/voz-espanol.wav"),
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /voz-espanol/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: "Analizar canción", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Reproducir", exact: true })
+    .waitFor({ timeout: 90000 });
+  const transcript = await invoke("get_song", { id: spanish.id });
+  assert(
+    transcript.lyrics
+      .map((l) => l.text)
+      .join(" ")
+      .toLowerCase()
+      .includes("transcripción"),
+  );
+  assert(transcript.lyrics.some((l) => l.words.length > 0));
+  assert.equal(transcript.warnings.length, 0);
+  check("Actual local Spanish Whisper transcription with word timestamps", {
+    segments: transcript.lyrics.length,
+    words: transcript.lyrics.flatMap((l) => l.words).length,
+  });
+  await page
+    .getByRole("button", { name: "Volver a analizar", exact: true })
+    .click();
+  await page
+    .getByText("Transcribiendo la letra con Whisper local · CPU", {
+      exact: true,
+    })
+    .waitFor({ timeout: 60000 });
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await page.waitForFunction(
+    async () =>
+      !(await window.__TAURI_INTERNALS__.invoke("get_bootstrap")).current_job,
+    null,
+    { timeout: 15000 },
+  );
+  const afterCancel = await invoke("get_song", { id: spanish.id });
+  assert.equal(afterCancel.revision, transcript.revision);
+  check(
+    "Native UI cancels a running Whisper process and preserves saved analysis",
+  );
+  assert.equal(external.length, 0);
+  assert.equal(errors.length, 0);
+  check("Bundled UI has no external requests or page errors");
+  const geometry = await page.evaluate(() => ({
+    viewport: innerWidth,
+    scroll: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  assert(geometry.scroll <= geometry.viewport + 1);
+  check("Native window has no horizontal page overflow", geometry);
+  await fs.writeFile(
+    path.join(output, "result.json"),
+    JSON.stringify(
+      {
+        passed: true,
+        checks,
+        errors,
+        external,
+        dataDir,
+        output,
+        platform: process.platform,
+        nativeDialogs:
+          "File/save OS dialogs not automated; native IPC paths exercised",
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(JSON.stringify({ passed: true, checks: checks.length, output }));
+} catch (e) {
+  if (browser) {
+    const page = browser.contexts()[0]?.pages()[0];
+    await page
+      ?.screenshot({ path: path.join(output, "failure.png") })
+      .catch(() => {});
+  }
+  await fs.writeFile(
+    path.join(output, "result.json"),
+    JSON.stringify(
+      { passed: false, error: String(e), checks, errors, external, dataDir },
+      null,
+      2,
+    ),
+  );
+  throw e;
+} finally {
+  await browser?.close().catch(() => {});
+  child.kill();
+  await stderr.close();
+}

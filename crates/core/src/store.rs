@@ -1,0 +1,271 @@
+use crate::model::*;
+use anyhow::{Context, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+pub struct Store {
+    pub root: PathBuf,
+    connection: Mutex<Connection>,
+}
+
+impl Store {
+    pub fn open(root: &Path) -> Result<Self> {
+        std::fs::create_dir_all(root.join("songs"))?;
+        std::fs::create_dir_all(root.join("models"))?;
+        let conn = Connection::open(root.join("library.sqlite3"))?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
+            CREATE TABLE IF NOT EXISTS songs(id TEXT PRIMARY KEY, document TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS revisions(song_id TEXT NOT NULL, revision INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY(song_id,revision));
+            CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            UPDATE preferences SET value='false' WHERE key='job_active';")?;
+        Ok(Self {
+            root: root.to_owned(),
+            connection: Mutex::new(conn),
+        })
+    }
+
+    fn connection(&self) -> Result<MutexGuard<'_, Connection>> {
+        self.connection
+            .lock()
+            .map_err(|_| anyhow::anyhow!("El catálogo está ocupado por un error interno."))
+    }
+
+    pub fn song_dir(&self, id: &str) -> Result<PathBuf> {
+        uuid::Uuid::parse_str(id).context("El identificador de canción no es válido.")?;
+        Ok(self.root.join("songs").join(id))
+    }
+
+    pub fn create_song(&self, title: &str, source: &str) -> Result<SongDocument> {
+        anyhow::ensure!(
+            !title.trim().is_empty() && title.len() <= 1024,
+            "El título no es válido."
+        );
+        let song = SongDocument {
+            schema_version: 1,
+            id: uuid::Uuid::new_v4().to_string(),
+            title: title.into(),
+            source: source.into(),
+            created_at: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+            revision: 0,
+            duration_ms: 0,
+            status: "imported".into(),
+            audio_path: None,
+            lyrics: vec![],
+            chords: vec![],
+            edits: Edits::default(),
+            warnings: vec![],
+            analysis: serde_json::json!({}),
+        };
+        std::fs::create_dir_all(self.song_dir(&song.id)?)?;
+        self.connection()?.execute(
+            "INSERT INTO songs(id,document) VALUES(?1,?2)",
+            params![song.id, serde_json::to_string(&song)?],
+        )?;
+        Ok(song)
+    }
+
+    pub fn load_song(&self, id: &str) -> Result<SongDocument> {
+        self.song_dir(id)?;
+        let json: String = self
+            .connection()?
+            .query_row("SELECT document FROM songs WHERE id=?1", [id], |r| r.get(0))
+            .context("La canción no existe en la biblioteca.")?;
+        Ok(serde_json::from_str(&json)?)
+    }
+
+    pub fn list_songs(&self) -> Result<Vec<SongDocument>> {
+        let conn = self.connection()?;
+        let mut stmt = conn.prepare("SELECT document FROM songs ORDER BY rowid DESC")?;
+        let documents = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        documents
+            .into_iter()
+            .map(|j| Ok(serde_json::from_str(&j)?))
+            .collect()
+    }
+
+    fn update(
+        &self,
+        id: &str,
+        expected_revision: Option<u64>,
+        f: impl FnOnce(&mut SongDocument) -> Result<()>,
+    ) -> Result<SongDocument> {
+        self.song_dir(id)?;
+        let mut conn = self.connection()?;
+        let tx = conn.transaction()?;
+        let old: String =
+            tx.query_row("SELECT document FROM songs WHERE id=?1", [id], |r| r.get(0))?;
+        let mut song: SongDocument = serde_json::from_str(&old)?;
+        anyhow::ensure!(
+            expected_revision.is_none_or(|r| r == song.revision),
+            "La canción cambió. Vuelve a abrirla antes de guardar."
+        );
+        f(&mut song)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO revisions(song_id,revision,document) VALUES(?1,?2,?3)",
+            params![id, song.revision, old],
+        )?;
+        song.revision += 1;
+        tx.execute(
+            "UPDATE songs SET document=?1 WHERE id=?2",
+            params![serde_json::to_string(&song)?, id],
+        )?;
+        tx.commit()?;
+        Ok(song)
+    }
+
+    pub fn save_edits(&self, id: &str, revision: u64, edits: Edits) -> Result<SongDocument> {
+        self.update(id, Some(revision), |song| {
+            validate_segments(
+                song.duration_ms,
+                edits.lyrics.as_deref().unwrap_or(&song.lyrics),
+                edits.chords.as_deref().unwrap_or(&song.chords),
+            )?;
+            song.edits = edits;
+            Ok(())
+        })
+    }
+
+    pub fn save_analysis(&self, id: &str, result: AnalysisResult) -> Result<SongDocument> {
+        validate_segments(result.duration_ms, &result.lyrics, &result.chords)?;
+        self.update(id, None, |song| {
+            if song.duration_ms != 0 && song.duration_ms != result.duration_ms {
+                song.edits = Edits::default();
+                song.warnings = vec!["La duración cambió; las correcciones anteriores se conservan en el historial de revisiones.".into()];
+            } else { song.warnings.clear(); }
+            if song.duration_ms==result.duration_ms && song.edits.lyrics.is_none() && song.lyrics!=result.lyrics && song.edits.chords.as_ref().is_some_and(|c|c.iter().any(|c|c.lyric_anchor.is_some())) {
+                song.edits.lyrics=Some(song.lyrics.clone());
+                song.warnings.push("Se conservó la letra anterior para respetar las posiciones manuales de los acordes. Puedes recuperar el resultado automático desde el editor.".into());
+            }
+            song.duration_ms = result.duration_ms;
+            song.lyrics = result.lyrics;
+            song.chords = result.chords;
+            song.warnings.extend(result.warnings);
+            song.analysis = result.analysis;
+            song.audio_path = Some("playback.wav".into());
+            song.status = if song.warnings.is_empty() { "ready" } else { "ready_with_warnings" }.into();
+            Ok(())
+        })
+    }
+
+    pub fn revisions(&self, id: &str) -> Result<Vec<u64>> {
+        self.song_dir(id)?;
+        let conn = self.connection()?;
+        let mut stmt =
+            conn.prepare("SELECT revision FROM revisions WHERE song_id=?1 ORDER BY revision DESC")?;
+        let rows = stmt
+            .query_map([id], |r| r.get(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn load_revision(&self, id: &str, revision: u64) -> Result<SongDocument> {
+        self.song_dir(id)?;
+        let text: String = self.connection()?.query_row(
+            "SELECT document FROM revisions WHERE song_id=?1 AND revision=?2",
+            params![id, revision],
+            |r| r.get(0),
+        )?;
+        Ok(serde_json::from_str(&text)?)
+    }
+
+    pub fn settings(&self) -> Result<Settings> {
+        let saved: Option<String> = self
+            .connection()?
+            .query_row(
+                "SELECT value FROM preferences WHERE key='settings'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(saved
+            .map(|s| serde_json::from_str(&s))
+            .transpose()?
+            .unwrap_or_default())
+    }
+
+    pub fn save_settings(&self, settings: &Settings) -> Result<()> {
+        anyhow::ensure!(
+            settings.threads > 0 && settings.threads <= 64,
+            "Usa entre 1 y 64 hilos."
+        );
+        anyhow::ensure!(
+            settings.language == "auto"
+                || (settings.language.len() >= 2
+                    && settings.language.len() <= 8
+                    && settings
+                        .language
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b == b'-')),
+            "El idioma no es válido."
+        );
+        self.connection()?.execute("INSERT INTO preferences(key,value) VALUES('settings',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [serde_json::to_string(settings)?])?;
+        Ok(())
+    }
+
+    pub fn export(&self, id: &str, format: &str, destination: &Path) -> Result<()> {
+        let song = self.load_song(id)?;
+        let bytes = match format {
+            "json" => serde_json::to_vec_pretty(&song)?,
+            "txt" => export_text(&song).into_bytes(),
+            _ => anyhow::bail!("El formato no es válido."),
+        };
+        let parent = destination.parent().context("El destino no es válido.")?;
+        let mut file = tempfile::NamedTempFile::new_in(parent)?;
+        file.write_all(&bytes)?;
+        file.as_file().sync_all()?;
+        file.persist(destination).map_err(|e| e.error)?;
+        Ok(())
+    }
+}
+
+pub fn export_text(song: &SongDocument) -> String {
+    if !song.effective_lyrics().is_empty() {
+        return format!(
+            "{}\nGuía de acordes · Mis Acordes\n\n{}",
+            song.title,
+            crate::sheet::render(song)
+        );
+    }
+    let mut out = format!(
+        "{}\nGuía automática de acompañamiento · Mis Acordes\n\n",
+        song.title
+    );
+    for chord in song.effective_chords() {
+        let text = song
+            .effective_lyrics()
+            .iter()
+            .filter(|l| l.start_ms < chord.end_ms && l.end_ms > chord.start_ms)
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        out.push_str(&format!(
+            "[{} – {}] {}\n{}\n\n",
+            timestamp(chord.start_ms),
+            timestamp(chord.end_ms),
+            chord.label,
+            if text.is_empty() {
+                "[instrumental / sin letra]"
+            } else {
+                &text
+            }
+        ));
+    }
+    if song.effective_chords().is_empty() {
+        for lyric in song.effective_lyrics() {
+            out.push_str(&format!("[{}] {}\n", timestamp(lyric.start_ms), lyric.text));
+        }
+    }
+    out
+}
+
+pub fn timestamp(ms: u64) -> String {
+    format!("{:02}:{:02}.{:03}", ms / 60000, (ms / 1000) % 60, ms % 1000)
+}

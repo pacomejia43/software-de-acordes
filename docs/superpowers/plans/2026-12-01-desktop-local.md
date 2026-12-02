@@ -81,6 +81,8 @@
 
 ### Task 4: Tauri application and editable player
 
+**User update during execution:** replace segment-level chord chips with blue chords anchored above words in a monospace sheet, respecting verses, blank lines and section labels. Extend the core document with optional word timings and manual word anchors, parse Whisper full JSON, render/export the same layout and allow choosing the anchor word. Existing documents remain compatible through serde defaults. Implement and test in this task without a new approval pause.
+
 **Files:** `src-tauri/`, frontend files, `src/lib/timeline.test.ts`, browser/native smoke script.
 
 **Interfaces:** Tauri commands map to Task 3 service and Task 1 store; event `analysis-progress`. `convertFileSrc` only receives backend-returned managed audio paths. UI uses audio.currentTime as playback clock.

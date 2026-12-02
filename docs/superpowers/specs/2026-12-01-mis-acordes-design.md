@@ -94,6 +94,8 @@ Contrato de motor musical: audio normalizado + parámetros -> intervalos ordenad
 
 ### Relación entre letra y acordes
 
+**Actualización explícita de Rodrigo durante implementación, 2026-12-01:** mostrar la letra como una guía monoespaciada con los acordes azules encima de palabras concretas, separación entre estrofas y rótulos como CORO, según su captura de referencia. Este requisito reemplaza la presentación inicial por chips y el aplazamiento de anclajes por palabra descrito debajo. Usar tiempos por palabra derivados de la salida JSON completa de Whisper local cuando estén disponibles, una aproximación cuando no lo estén y correcciones manuales persistentes. La exportación de texto debe reproducir el formato de acordes sobre letra. Los tiempos estimados de canto siguen siendo corregibles y no se afirman exactos.
+
 La línea temporal musical es independiente de la letra para conservar introducciones, solos y finales. La vista muestra los acordes que coinciden con cada segmento transcrito y el acorde activo durante reproducción. No se promete alinear cada cambio con una palabra exacta: Whisper por segmentos no aporta esa garantía. El usuario puede corregir tiempos y anclajes.
 
 La exportación de texto inicial agrupa cada segmento con sus tiempos y la secuencia de acordes correspondiente; las secciones instrumentales aparecen con sus acordes y tiempos. El JSON conserva toda la precisión y las correcciones. Colocar acordes sobre palabras concretas con alineación forzada queda para una iteración posterior.

@@ -1,0 +1,63 @@
+# Mis Acordes
+
+Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o video, transcribir su letra y detectar acordes **en el equipo**. Interfaz React/TypeScript empaquetada, sin cuentas, servicios de inferencia, fuentes remotas ni telemetría.
+
+## Usar la versión Windows preparada
+
+Abre `release/win32-x64/Mis Acordes.exe`. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+
+1. Elige un archivo o arrástralo a la ventana.
+2. Pulsa **Analizar canción**; puedes desactivar la letra para un instrumental.
+3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada.
+4. En **Editar resultado**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
+5. Exporta una guía TXT con acordes sobre letra o un JSON completo. El historial permite recuperar revisiones.
+
+Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Los saltos de línea, líneas vacías y rótulos como `CORO` se conservan. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
+
+El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
+
+## Alcance de esta primera versión
+
+- Archivos de hasta 2 GiB y audio de hasta 60 minutos.
+- Detección automática de las 12 raíces en mayor/menor, más abstención; permite editar otras etiquetas.
+- Análisis por CPU. La GPU no es un requisito ni está habilitada en esta entrega.
+- El detector es experimental: pasó señales controladas, pero no dispone todavía de un corpus de canciones con acordes de referencia revisados por una persona. No se afirma una precisión porcentual en canciones reales.
+- Se probó el ejecutable en Windows. Hay código y matriz de compilación para Linux x64 y macOS Intel/Apple Silicon; esas compilaciones no se han ejecutado en este equipo Windows. Los paquetes Unix preparados desde FFmpeg del sistema pueden necesitar sus bibliotecas compartidas y no se consideran distribuciones autónomas certificadas.
+
+## Desarrollar
+
+Requiere Rust estable, Node 22.19 o posterior, FFmpeg/ffprobe, Deno y los requisitos nativos de Tauri. En Linux se usan las dependencias de WebKitGTK 4.1; en macOS, Xcode Command Line Tools y CMake. El script de preparación compila Whisper CPU estático en macOS/Linux; Windows usa los binarios oficiales de whisper.cpp b5907.
+
+```text
+npm ci
+npm run runtime:prepare -- --model small
+npm run desktop
+```
+
+El script de preparación necesita red explícitamente para obtener herramientas, avisos y opcionalmente el modelo. Registra versiones y SHA-256 en `.local/runtime/manifest.json`; verifica el SHA-256 conocido del modelo small. También puedes proporcionar herramientas y modelos locales desde Ajustes. Para preparar un equipo sin internet, transfiere previamente herramientas, dependencias del sistema y modelos.
+
+## Comprobar y compilar
+
+```text
+cargo test -p mis-acordes-core
+npm test
+npm run build
+cargo build -p mis-acordes --release --locked
+node scripts/package-portable.mjs
+```
+
+La compilación directa usa recursos empaquetados y no depende de Vite al ejecutar. `npm run desktop:build` usa el CLI Tauri. La configuración del instalador Windows utiliza el instalador **offline** de WebView2; la carpeta portable necesita que WebView2 ya esté instalado. El instalador completo y la firma pública no se han publicado.
+
+Para las integraciones FFmpeg reales, define `MIS_ACORDES_TEST_RUNTIME` con la ruta absoluta de `.local/runtime` y ejecuta `cargo test -p mis-acordes-core --test native_pipeline -- --ignored`. `npm run verify:e2e` verifica el ejecutable real Windows mediante CDP en un perfil/biblioteca aislados; no simula el backend. Los diálogos nativos de selección/guardado se ejercitan mediante sus rutas IPC, no mediante clics físicos del sistema operativo.
+
+CLI del mismo núcleo: `cargo run -p mis-acordes-core --bin mis-acordes-cli -- doctor`. Comandos: `import`, `analyze-file`, `analyze`, `youtube`, `list`, `show`, `export` y `settings`. Parámetros globales: `--data-dir RUTA` y `--runtime RUTA`.
+
+Arquitectura: `crates/core/` (análisis, procesos y SQLite), `src-tauri/` (IPC y ventana), `src/` (interfaz), `scripts/` (preparación y comprobaciones). Diseño y plan en `docs/superpowers/`.
+
+## Datos y privacidad
+
+Los originales se copian a la biblioteca y nunca se modifican. SQLite guarda documentos JSON y revisiones en transacciones; el audio se procesa con archivos temporales. Cancelar detiene el grupo de procesos; un reinicio deja el trabajo disponible para reintentar. FFmpeg/ffprobe solo admiten protocolos de archivo y tubería al preparar medios locales. El frontend no tiene un ejecutor de shell genérico.
+
+Sin un modelo de letra válido, se conservan los acordes y se muestra un aviso. Los resultados automáticos de canto y armonía pueden necesitar corrección manual.
+
+Consulta [THIRD_PARTY.md](THIRD_PARTY.md) para herramientas, pesos y condiciones de redistribución.

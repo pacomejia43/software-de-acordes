@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Ventana local y selección explícita de archivos",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
+}

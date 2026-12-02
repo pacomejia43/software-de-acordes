@@ -1,0 +1,9 @@
+node_modules
+dist
+target
+.local
+.superpowers
+graphify-out
+src-tauri/gen
+release
+package-lock.json
