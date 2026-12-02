@@ -2,21 +2,23 @@
   "date": "2026-12-02",
   "passed": true,
   "executable": "D:\\mis-acordes\\release\\win32-x64\\Mis Acordes.exe",
-  "sha256": "F9B4355B9DAC257774D47794A35053A6FE69E99F6D2E7EED34A5D3AB383A1C59",
-  "frontendTests": 64,
-  "rustTests": 45,
+  "sha256": "8E3D9C2F0453DA352C92EC60360FE155BBF62CCED2DFA1F921FBBCDECCF0720D",
+  "frontendTests": 116,
+  "rustTests": 59,
   "packagingTests": 5,
   "separatorPythonTests": 9,
-  "separatorRuntimeTests": 3,
+  "separatorRuntimeTests": 5,
   "nativeChecks": 37,
   "chordBankChecks": 11,
-  "nativeEvidence": "docs/verification/chord-hover-windows.json",
-  "chordBankEvidence": "docs/verification/chord-hover-bank-windows.json",
+  "nativeEvidence": "docs/verification/practice-release-windows.json",
+  "chordBankEvidence": "docs/verification/practice-release-bank-windows.json",
   "comparisonEvidence": "docs/verification/local-separation-comparison.json",
   "accuracyImprovementDemonstrated": false,
   "separationDefaultEnabled": false,
   "separatorEngine": "htdemucs-4.1.0-cpu-v2",
-  "releaseDirectories": ["win32-x64"],
+  "releaseDirectories": [
+    "win32-x64"
+  ],
   "archivedPreviousReleases": "D:\\mis-acordes\\.local\\retired-releases\\2026-12-01",
   "includes": [
     "optional-offline-source-separation",
@@ -29,6 +31,25 @@
     "current-chord-follow",
     "chord-changes-only",
     "delete-library-song",
-    "hover-guitar-diagrams"
+    "hover-guitar-diagrams",
+    "AB-loop",
+    "guide-transposition-capo",
+    "local-BPM-metronome-grid",
+    "local-streaming-stem-mixer",
+    "uncertain-chord-review",
+    "section-markers",
+    "native-PDF-ChordPro-exports"
+  ],
+  "sourceCommit": "4db849c44a58ca112711284b1f3515d0273d491a",
+  "deliveryStatus": "complete",
+  "practiceChecks": 16,
+  "realSeparatorTargetedTests": 13,
+  "separatorPythonProvenance": "9 tests previously verified; Python helper unchanged by practice suite",
+  "practiceEvidence": "docs/verification/practice-release-tools-windows.json",
+  "observedExternalRequests": 0,
+  "observedJavaScriptErrors": 0,
+  "bundledResourcesVerified": true,
+  "nativePlatformsTested": [
+    "Windows"
   ]
 }

@@ -59,5 +59,5 @@ Panel props in task brief; panel owns six tabs, local field errors and tap state
 ### Task 5: Review and delivery (controller + independent reviewer)
 
 - [x] Task reviews and integrated review, resolve actionable issues.
-- [x] Run frontend/core/packaging tests and both native suites plus seven-tools route with offline requests check, PDF rendering and ChordPro verification. Candidate Windows 36+11+16 passed; bundled relocation awaits canonical update.
-- [ ] Update the same release using `npm run desktop:release`, capture proof/hash, docs and vault. No alternate build directories, remote publishing or changes to real library.
+- [x] Run frontend/core/packaging tests and both native suites plus seven-tools route with offline requests check, PDF rendering and ChordPro verification. Final bundled Windows release passed 37+11+16; frontend116, Rust59 and packaging5 repeated successfully.
+- [x] Update the same release using `npm run desktop:release`, capture proof/hash, docs and vault. No alternate build directories, remote publishing or changes to real library. Final evidence: `docs/verification/integrated-release.json`.

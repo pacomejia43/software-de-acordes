@@ -23,9 +23,11 @@ Estas decisiones se tomaron dentro del alcance autorizado:
 
 ## Verificación
 
-El candidato de esta implementación y sus pruebas están en [practice-candidate.json](practice-candidate.json). Pasó 116 pruebas frontend, 59 Rust, cinco de empaquetado y 36 + 11 + 16 comprobaciones nativas de Windows, además de las 13 pruebas enfocadas con Demucs real. Las tres observaciones de la revisión final se corrigieron y su re-revisión quedó aprobada. No se observaron errores JavaScript ni solicitudes externas.
+La misma release `release/win32-x64/Mis Acordes.exe` se actualizó con `npm run desktop:release` tras el cierre confirmado por Rodrigo. [integrated-release.json](integrated-release.json) registra su SHA y la evidencia final. No se creó otra release.
 
-La actualización de la release queda pendiente mientras el usuario mantiene abierto su ejecutable. [integrated-release.json](integrated-release.json) conserva el SHA y las pruebas de la última release efectivamente empaquetada; no se reemplaza con los resultados del candidato. Al cerrar la aplicación, ejecutar `npm run desktop:release` y repetir los recorridos nativos con `MIS_ACORDES_VERIFY_BUNDLED=1` antes de actualizar esa evidencia.
+Pasaron de nuevo 116 pruebas frontend, 59 Rust y cinco de empaquetado. Los tres recorridos sobre el ejecutable canónico con `MIS_ACORDES_VERIFY_BUNDLED=1` aprobaron 37 comprobaciones generales, 11 del banco y 16 de práctica: [aplicación](practice-release-windows.json), [banco](practice-release-bank-windows.json), [herramientas](practice-release-tools-windows.json). Incluyen la resolución del runtime y modelo desde fuera del proyecto, reproducción real, Demucs, caché y cancelación, guardado/reapertura y cierre nativo. No se observaron errores JavaScript ni solicitudes externas.
+
+La implementación también pasó 13 pruebas enfocadas con Demucs real. Las tres observaciones de la revisión final se corrigieron y su re-revisión quedó aprobada. El registro [practice-candidate.json](practice-candidate.json) conserva la evidencia anterior e identifica la entrega que lo sustituye.
 
 Las comprobaciones se ejecutan en bibliotecas aisladas; no cambian la biblioteca real. Los diálogos del sistema de selección y guardado se prueban mediante las rutas IPC nativas. El cierre de ventana y la reproducción se ejercitan en la aplicación real.
 
