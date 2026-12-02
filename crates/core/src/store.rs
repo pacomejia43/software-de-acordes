@@ -117,6 +117,76 @@ impl Store {
             .collect()
     }
 
+    pub fn delete_song(&self, id: &str, expected_revision: u64) -> Result<Option<String>> {
+        self.song_dir(id)?;
+        let mut conn = self.connection()?;
+        let tx = conn.transaction()?;
+        let document: String = tx
+            .query_row("SELECT document FROM songs WHERE id=?1", [id], |r| r.get(0))
+            .context("La canción ya no existe en la biblioteca.")?;
+        let song: SongDocument = serde_json::from_str(&document)?;
+        anyhow::ensure!(
+            song.revision == expected_revision,
+            "La canción cambió. Vuelve a abrirla antes de eliminarla."
+        );
+
+        // Resolve both sides before moving or recursively deleting a directory.
+        // UUID validation alone does not protect against a linked songs folder.
+        let root = self.root.canonicalize()?;
+        let songs = root.join("songs");
+        anyhow::ensure!(
+            songs.canonicalize()? == songs,
+            "La carpeta de canciones está enlazada fuera de la biblioteca."
+        );
+        let target = songs.join(id);
+        let staged = root.join(format!(".deleted-{}", uuid::Uuid::new_v4()));
+        let moved = match std::fs::symlink_metadata(&target) {
+            Ok(meta) => {
+                anyhow::ensure!(
+                    meta.is_dir()
+                        && !meta.file_type().is_symlink()
+                        && target.canonicalize()? == target,
+                    "La carpeta de esta canción no es una carpeta local de la biblioteca."
+                );
+                anyhow::ensure!(
+                    staged.parent() == Some(root.as_path()) && !staged.exists(),
+                    "El destino de eliminación no es válido."
+                );
+                std::fs::rename(&target, &staged).context("No se pudieron retirar los archivos de la canción. Cierra otros programas que los estén usando.")?;
+                true
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(e) => return Err(e.into()),
+        };
+        let deleted = (|| -> Result<()> {
+            tx.execute("DELETE FROM revisions WHERE song_id=?1", [id])?;
+            tx.execute("DELETE FROM songs WHERE id=?1", [id])?;
+            tx.commit()?;
+            Ok(())
+        })();
+        if let Err(error) = deleted {
+            if moved {
+                std::fs::rename(&staged, &target).context("Falló la eliminación del catálogo y no se pudieron devolver los archivos apartados.")?;
+            }
+            return Err(error);
+        }
+        if moved {
+            let cleanup = (|| -> std::io::Result<()> {
+                if staged.canonicalize()? != staged {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::PermissionDenied,
+                        "La carpeta apartada cambió de ubicación.",
+                    ));
+                }
+                std::fs::remove_dir_all(&staged)
+            })();
+            if let Err(error) = cleanup {
+                return Ok(Some(format!("La canción se eliminó de la biblioteca, pero no se pudieron borrar todos sus archivos. Carpeta pendiente: {}. {error}", staged.display())));
+            }
+        }
+        Ok(None)
+    }
+
     fn update(
         &self,
         id: &str,

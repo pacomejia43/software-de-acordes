@@ -49,6 +49,19 @@ fn get_song(id: String, service: State<'_, AppService>) -> Reply<SongDocument> {
     service.store.load_song(&id).map_err(error)
 }
 #[tauri::command]
+async fn delete_song(
+    id: String,
+    expected_revision: u64,
+    service: State<'_, AppService>,
+) -> Reply<Option<String>> {
+    let service = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        service.delete_song(&id, expected_revision).map_err(error)
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
 fn start_analysis(
     id: String,
     with_lyrics: bool,
@@ -185,6 +198,7 @@ pub fn run() {
             import_file,
             import_youtube,
             get_song,
+            delete_song,
             start_analysis,
             cancel_analysis,
             save_edits,

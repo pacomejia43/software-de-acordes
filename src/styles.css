@@ -1054,6 +1054,35 @@ button svg {
   margin-top: 20px;
   flex-shrink: 0;
 }
+.delete-song-dialog {
+  margin: auto;
+  width: 480px;
+  max-width: calc(100vw - 40px);
+}
+.delete-song-dialog::backdrop {
+  background: #17253a66;
+}
+.delete-song-dialog p {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.delete-song-title {
+  overflow-wrap: anywhere;
+}
+.delete-unsaved {
+  margin-top: 12px;
+}
+.delete-song-dialog .delete-error {
+  color: #b42318;
+}
+.button.danger {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+}
+.button.danger:hover:not(:disabled) {
+  background: #921b12;
+}
 .field-label {
   display: block;
   font-size: 14px;

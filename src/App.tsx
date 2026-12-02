@@ -404,6 +404,20 @@ export default function App() {
             onSettings={() => setSettingsOpen(true)}
             onBack={() => navigate(null)}
             onOpenChords={(label) => setChordBank({ label })}
+            onDelete={async () => {
+              const warning = await api.deleteSong(song.id, song.revision);
+              dirty.current = false;
+              setData((current) =>
+                current
+                  ? {
+                      ...current,
+                      songs: current.songs.filter((s) => s.id !== song.id),
+                    }
+                  : current,
+              );
+              setSelected((current) => (current === song.id ? null : current));
+              notify(warning ?? "Canción eliminada.", !!warning);
+            }}
           />
         ) : (
           <div className="empty-workspace">

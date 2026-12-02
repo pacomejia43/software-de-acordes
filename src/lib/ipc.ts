@@ -13,6 +13,8 @@ export const api = {
   importYoutube: (url: string) =>
     invoke<SongDocument>("import_youtube", { url }),
   song: (id: string) => invoke<SongDocument>("get_song", { id }),
+  deleteSong: (id: string, expectedRevision: number) =>
+    invoke<string | null>("delete_song", { id, expectedRevision }),
   analyze: (id: string, withLyrics: boolean) =>
     invoke<Progress>("start_analysis", { id, withLyrics }),
   cancel: (jobId: string) => invoke<void>("cancel_analysis", { jobId }),

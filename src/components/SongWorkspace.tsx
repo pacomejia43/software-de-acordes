@@ -16,6 +16,7 @@ import {
   Minus,
   Plus,
   Crosshair,
+  Trash2,
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
@@ -29,6 +30,7 @@ import type {
 import { SongEditor } from "./SongEditor";
 import { ChordSheet } from "./ChordSheet";
 import { SongChordDiagrams } from "./SongChordDiagrams";
+import { DeleteSongDialog } from "./DeleteSongDialog";
 
 interface Props {
   song: SongDocument;
@@ -41,6 +43,7 @@ interface Props {
   onSettings: () => void;
   onBack: () => void;
   onOpenChords: (label?: string) => void;
+  onDelete: () => Promise<void>;
 }
 export function SongWorkspace({
   song,
@@ -53,6 +56,7 @@ export function SongWorkspace({
   onSettings,
   onBack,
   onOpenChords,
+  onDelete,
 }: Props) {
   const [lyrics, setLyrics] = useState<LyricSegment[]>(
     song.edits.lyrics ?? song.lyrics,
@@ -73,6 +77,7 @@ export function SongWorkspace({
   const [showSequence, setShowSequence] = useState(false);
   const [textSize, setTextSize] = useState(20);
   const [following, setFollowing] = useState(true);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const activeJob = job?.song_id === song.id ? job : null;
   const busy = !!activeJob;
@@ -143,6 +148,31 @@ export function SongWorkspace({
       } catch (e) {
         notify(`No se pudo reproducir el audio: ${String(e)}`, true);
       }
+    }
+  };
+  const deleteSong = async () => {
+    const element = audio.current;
+    const source = element?.getAttribute("src");
+    const position = element?.currentTime ?? 0;
+    element?.pause();
+    element?.removeAttribute("src");
+    element?.load();
+    setPlaying(false);
+    try {
+      await onDelete();
+    } catch (error) {
+      if (element && source && element.isConnected) {
+        element.src = source;
+        element.addEventListener(
+          "loadedmetadata",
+          () => {
+            element.currentTime = position;
+          },
+          { once: true },
+        );
+        element.load();
+      }
+      throw error;
     }
   };
   const saveChanges = async () => {
@@ -254,6 +284,19 @@ export function SongWorkspace({
               </button>
             </>
           )}
+          <button
+            className="icon-button danger-icon"
+            aria-label="Eliminar canción"
+            title={
+              busy
+                ? "Termina o cancela el análisis antes de eliminar"
+                : "Eliminar canción"
+            }
+            disabled={busy || saving}
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 size={19} />
+          </button>
         </div>
       </div>
       {!!song.warnings.length && (
@@ -600,6 +643,14 @@ export function SongWorkspace({
             </div>
           )}
         </>
+      )}
+      {deleteOpen && (
+        <DeleteSongDialog
+          title={song.title}
+          dirty={dirty}
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={deleteSong}
+        />
       )}
       {showHistory && (
         <RevisionDialog

@@ -83,11 +83,11 @@ impl Service {
     }
 
     pub fn begin_job(&self, id: &str) -> Result<Progress> {
-        self.store.load_song(id)?;
         let mut active = self
             .active
             .lock()
             .map_err(|_| anyhow::anyhow!("No se pudo reservar el análisis."))?;
+        self.store.load_song(id)?;
         anyhow::ensure!(
             active.is_none(),
             "Ya hay un análisis en curso. Espera o cancélalo antes de iniciar otro."
@@ -373,6 +373,20 @@ impl Service {
             .context("El trabajo ya terminó.")?;
         job.cancel.store(true, Ordering::Relaxed);
         Ok(())
+    }
+
+    pub fn delete_song(&self, id: &str, expected_revision: u64) -> Result<Option<String>> {
+        let active = self
+            .active
+            .lock()
+            .map_err(|_| anyhow::anyhow!("No se pudo comprobar el análisis activo."))?;
+        anyhow::ensure!(
+            !active
+                .as_ref()
+                .is_some_and(|job| job.progress.song_id == id),
+            "Espera a que termine el análisis de esta canción o cancélalo antes de eliminarla."
+        );
+        self.store.delete_song(id, expected_revision)
     }
     pub fn cancel_all(&self) {
         if let Ok(active) = self.active.lock() {

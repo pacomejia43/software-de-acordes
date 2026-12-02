@@ -883,6 +883,22 @@ try {
       exact: true,
     })
     .waitFor({ timeout: 60000 });
+  assert(
+    await page
+      .getByRole("button", { name: "Eliminar canción", exact: true })
+      .isDisabled(),
+  );
+  const activeDeleteError = await invoke("delete_song", {
+    id: spanish.id,
+    expectedRevision: transcript.revision,
+  }).then(
+    () => "",
+    (e) => String(e),
+  );
+  assert.match(activeDeleteError, /análisis/);
+  check(
+    "UI and native IPC prevent deleting the song while its analysis is running",
+  );
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await waitForIdle();
   const afterCancel = await invoke("get_song", { id: spanish.id });
@@ -1071,6 +1087,252 @@ try {
       { title: titled.title },
     );
   }
+  // Deletion checks operate exclusively on this run's isolated library.
+  const deletionOriginal = path.join(output, "Original para eliminar.wav");
+  await fs.copyFile(input, deletionOriginal);
+  const originalBytes = await fs.readFile(deletionOriginal);
+  const removable = await invoke("import_file", { path: deletionOriginal });
+  const selectRemovable = async () => {
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page
+      .locator(".song-item")
+      .filter({ hasText: removable.title })
+      .click();
+  };
+  await selectRemovable();
+  await page
+    .getByRole("checkbox", { name: "También transcribir la letra" })
+    .uncheck();
+  await page
+    .getByRole("button", { name: "Analizar canción", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Reproducir", exact: true })
+    .waitFor({ timeout: 60000 });
+  const toDelete = await invoke("get_song", { id: removable.id });
+  const deleteControl = page.getByRole("button", {
+    name: "Eliminar canción",
+    exact: true,
+  });
+  const deleteDialog = page.getByRole("alertdialog", {
+    name: "Eliminar canción",
+    exact: true,
+  });
+  await page.getByRole("button", { name: /Editar resultado/ }).click();
+  await page.getByRole("textbox", { name: "Acorde 1", exact: true }).fill("C7");
+  await deleteControl.click();
+  assert(
+    await deleteDialog.getByText(removable.title, { exact: true }).isVisible(),
+  );
+  assert(
+    await deleteDialog
+      .getByText("También se descartarán los cambios sin guardar.", {
+        exact: true,
+      })
+      .isVisible(),
+  );
+  assert(
+    await deleteDialog
+      .getByRole("button", { name: "Cancelar", exact: true })
+      .evaluate((e) => e === document.activeElement),
+  );
+  await page.keyboard.press("Shift+Tab");
+  assert(
+    await deleteDialog
+      .getByRole("button", { name: "Eliminar", exact: true })
+      .evaluate((e) => e === document.activeElement),
+  );
+  await page.keyboard.press("Tab");
+  assert(
+    await deleteDialog
+      .getByRole("button", { name: "Cancelar", exact: true })
+      .evaluate((e) => e === document.activeElement),
+  );
+  await page.keyboard.press("Escape");
+  await deleteDialog.waitFor({ state: "hidden" });
+  assert(await deleteControl.evaluate((e) => e === document.activeElement));
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Acorde 1", exact: true })
+      .inputValue(),
+    "C7",
+  );
+  assert.equal(
+    (await invoke("get_song", { id: removable.id })).revision,
+    toDelete.revision,
+  );
+  await deleteControl.click();
+  await deleteDialog
+    .getByRole("button", { name: "Cancelar", exact: true })
+    .click();
+  await deleteDialog.waitFor({ state: "hidden" });
+  check(
+    "Delete confirmation names the song, warns about unsaved edits, traps focus and cancels without losing changes",
+  );
+
+  // A revision changed behind the open editor must not be silently deleted.
+  await invoke("save_edits", {
+    id: removable.id,
+    expectedRevision: toDelete.revision,
+    edits: { lyrics: null, chords: toDelete.chords },
+  });
+  await deleteControl.click();
+  await deleteDialog
+    .getByRole("button", { name: "Eliminar", exact: true })
+    .click();
+  await deleteDialog
+    .getByRole("alert")
+    .filter({ hasText: "La canción cambió" })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Acorde 1", exact: true })
+      .inputValue(),
+    "C7",
+  );
+  assert(await fs.stat(path.join(dataDir, "songs", removable.id, "source")));
+  await deleteDialog
+    .getByRole("button", { name: "Cancelar", exact: true })
+    .click();
+  check(
+    "A rejected stale deletion preserves the local source, open editor and unsaved chord",
+  );
+
+  await selectRemovable();
+  await page.getByRole("button", { name: "Reproducir", exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector("audio")?.currentTime > 0.25,
+  );
+  await deleteControl.click();
+  await page.screenshot({
+    path: path.join(output, "15-delete-confirmation.png"),
+  });
+  await deleteDialog
+    .getByRole("button", { name: "Eliminar", exact: true })
+    .click();
+  await deleteDialog.waitFor({ state: "hidden" });
+  await page
+    .getByRole("heading", { name: "Selecciona una canción", exact: true })
+    .waitFor();
+  assert.equal(
+    await page
+      .locator(".song-item")
+      .filter({ hasText: removable.title })
+      .count(),
+    0,
+  );
+  assert.equal(
+    (await invoke("get_bootstrap")).songs.some((s) => s.id === removable.id),
+    false,
+  );
+  assert.deepEqual(await invoke("get_revisions", { id: removable.id }), []);
+  assert.equal(
+    await fs.stat(path.join(dataDir, "songs", removable.id)).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  );
+  assert.deepEqual(await fs.readFile(deletionOriginal), originalBytes);
+  assert(await fs.stat(path.join(dataDir, "songs", song.id, "source")));
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  assert.equal(
+    await page
+      .locator(".song-item")
+      .filter({ hasText: removable.title })
+      .count(),
+    0,
+  );
+  check(
+    "Deleting during playback removes the catalog, revisions and managed audio across reload while preserving the original and another song",
+  );
+
+  const linked = await invoke("import_file", { path: deletionOriginal });
+  const linkedFolder = path.join(dataDir, "songs", linked.id);
+  const outsideFolder = path.join(output, "linked-folder-to-preserve");
+  assert(
+    (await fs.realpath(linkedFolder)).startsWith(
+      path.resolve(dataDir) + path.sep,
+    ),
+  );
+  assert(
+    (await fs.realpath(path.dirname(outsideFolder))).startsWith(
+      path.resolve(root, "test-results") + path.sep,
+    ),
+  );
+  await fs.rename(linkedFolder, outsideFolder);
+  await fs.symlink(
+    outsideFolder,
+    linkedFolder,
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  const linkedError = await invoke("delete_song", {
+    id: linked.id,
+    expectedRevision: linked.revision,
+  }).then(
+    () => "",
+    (e) => String(e),
+  );
+  assert.match(linkedError, /carpeta local/);
+  assert.deepEqual(
+    await fs.readFile(path.join(outsideFolder, "source")),
+    originalBytes,
+  );
+  assert.equal((await invoke("get_song", { id: linked.id })).id, linked.id);
+  await fs.unlink(linkedFolder);
+  await fs.rename(outsideFolder, linkedFolder);
+  const nestedTarget = path.join(output, "nested-target-to-preserve");
+  await fs.mkdir(nestedTarget);
+  await fs.writeFile(path.join(nestedTarget, "original.wav"), originalBytes);
+  await fs.symlink(
+    nestedTarget,
+    path.join(linkedFolder, "nested-link"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  await invoke("delete_song", {
+    id: linked.id,
+    expectedRevision: linked.revision,
+  });
+  assert.deepEqual(
+    await fs.readFile(path.join(nestedTarget, "original.wav")),
+    originalBytes,
+  );
+  check(
+    "Native deletion rejects a linked song folder and preserves external targets of nested links",
+  );
+
+  for (const item of (await invoke("get_bootstrap")).songs) {
+    await invoke("delete_song", {
+      id: item.id,
+      expectedRevision: item.revision,
+    });
+  }
+  const last = await invoke("import_file", { path: deletionOriginal });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page.locator(".song-item").filter({ hasText: last.title }).click();
+  await deleteControl.click();
+  await deleteDialog
+    .getByRole("button", { name: "Eliminar", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Abre una canción", exact: true })
+    .waitFor();
+  assert.equal((await invoke("get_bootstrap")).songs.length, 0);
+  assert.equal(await page.locator(".song-item").count(), 0);
+  assert(
+    await page
+      .getByRole("button", { name: "Mis Acordes", exact: true })
+      .evaluate((e) => e === document.activeElement),
+  );
+  await page.screenshot({
+    path: path.join(output, "16-deleted-last-song.png"),
+  });
+  check(
+    "An unanalysed song can be deleted; removing the last song restores the empty library and keyboard focus",
+  );
   assert.equal(external.length, 0);
   assert.equal(errors.length, 0);
   check("Bundled UI has no external requests or page errors");
