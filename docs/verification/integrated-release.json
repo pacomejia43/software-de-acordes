@@ -2,20 +2,20 @@
   "date": "2026-12-01",
   "passed": true,
   "executable": "D:\\mis-acordes\\release\\win32-x64\\Mis Acordes.exe",
-  "sha256": "AB1E6578D9DE9D6C571D95349972D63AD2D62AE12B17E15281AF7FED10970F67",
-  "frontendTests": 24,
-  "rustTests": 28,
+  "sha256": "463867DAEB04C4475E50E3D19985071E23D07E351FA37D218380C907D1FA50A3",
+  "frontendTests": 29,
+  "rustTests": 29,
   "packagingTests": 5,
-  "nativeChecks": 21,
+  "nativeChecks": 22,
   "chordBankChecks": 8,
-  "releaseDirectories": [
-    "win32-x64"
-  ],
+  "nativeEvidence": "docs/verification/complete-phrases-windows.json",
+  "chordBankEvidence": "docs/verification/complete-phrases-chord-bank-windows.json",
+  "releaseDirectories": ["win32-x64"],
   "archivedPreviousReleases": "D:\\mis-acordes\\.local\\retired-releases\\2026-12-01",
   "includes": [
     "guitar-chord-bank",
     "youtube-titles",
-    "chord-rows",
+    "complete-lyric-phrases",
     "harmonic-engine-v2",
     "local-whisper"
   ]

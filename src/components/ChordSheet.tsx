@@ -41,11 +41,16 @@ export function ChordSheet({
           <div
             key={i}
             data-lyric-index={line.lyric_index}
-            data-chord-row={line.chord?.label}
+            data-reading-row={line.kind === "lyric" ? i : undefined}
+            data-chord-row={
+              line.words
+                .flatMap((w) => w.chords.map((c) => c.label))
+                .join(" ") || undefined
+            }
             aria-current={
               line.start_ms <= time && time < line.end_ms ? "true" : undefined
             }
-            className={`sheet-line ${line.chord ? "sheet-chord-row" : ""} ${line.start_ms <= time && time < line.end_ms ? "current-lyric" : ""} ${line.kind === "section" ? "sheet-section-label" : ""}`}
+            className={`sheet-line ${line.kind === "lyric" ? "sheet-reading-row" : ""} ${line.start_ms <= time && time < line.end_ms ? "current-lyric" : ""} ${line.kind === "section" ? "sheet-section-label" : ""}`}
           >
             {line.words.map((word, j) => (
               <Fragment key={j}>
@@ -64,7 +69,9 @@ export function ChordSheet({
                               className={c === active ? "active" : ""}
                               aria-label={`Acorde ${c.label} sobre ${word.text}`}
                               data-chord={c.label}
-                              onClick={() => onSeek(c.start_ms)}
+                              onClick={() =>
+                                onSeek(Math.max(c.start_ms, line.start_ms))
+                              }
                             >
                               {c.label}
                             </button>

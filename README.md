@@ -4,11 +4,11 @@ Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o 
 
 ## Usar la versión Windows preparada
 
-La única release Windows está en `release/win32-x64/Mis Acordes.exe`. Integra el banco de acordes de guitarra, los títulos de YouTube, la letra agrupada por tramos de acordes, la interfaz simplificada y el detector armónico v2. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+La única release Windows está en `release/win32-x64/Mis Acordes.exe`. Integra el banco de acordes de guitarra, los títulos de YouTube, la letra en frases completas con sus acordes encima, la interfaz simplificada y el detector armónico v2. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
 
 1. Elige un archivo o arrástralo a la ventana.
 2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
-3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada. Cada tramo de acorde ocupa un renglón: reúne sus palabras aunque Whisper las haya separado en frases distintas.
+3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada. Cada frase ocupa un renglón con todos sus cambios de acorde; cambiar de acorde no parte la letra.
 4. En **Editar**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
 5. Exporta una guía TXT con acordes sobre letra o un JSON completo. El historial permite recuperar revisiones.
 
@@ -16,9 +16,9 @@ La ventana tiene una barra de herramientas y la lista de canciones a la izquierd
 
 **Acordes** abre el banco local de guitarra, disponible incluso sin canciones. Incluye 60 acordes mayores, menores, de séptima, séptima mayor y séptima menor, con posiciones alternativas. Busca por cifrado o nombre español (`Cmaj7`, `Sib`, `Re bemol menor`). Los diagramas muestran dedos, cejillas, cuerdas al aire (○) y cuerdas que no se tocan (×), en afinación estándar. Despliega **Acordes de la canción** para ver sus diagramas en orden de aparición; pulsa uno para ampliarlo. La fila comienza plegada para dejar espacio a la letra, y el acorde actual del reproductor también abre su ficha. Los tipos todavía no incluidos muestran «Sin diagrama».
 
-Los renglones con acorde permanecen juntos al reducir la ventana; los largos permiten desplazamiento horizontal dentro de la hoja. El TXT conserva la misma agrupación. Este acomodo se aplica al abrir las canciones existentes, sin analizarlas otra vez ni modificar su letra guardada. Agrupa intervalos de acordes: todavía no estima límites de compás cuando un mismo acorde dura varios compases.
+El formato es el mismo para todas las canciones, independientemente del número de acordes de cada frase. Se conservan las frases de la transcripción; fragmentos breves consecutivos se unen cuando no hay pausa ni cierre de frase. Un acorde que sigue sonando al comenzar el siguiente renglón se repite como referencia. Los renglones permanecen juntos al reducir la ventana; los largos permiten desplazamiento horizontal dentro de la hoja. El TXT conserva la misma agrupación. Se aplica al abrir las canciones existentes, sin analizarlas otra vez ni modificar su letra guardada. La agrupación es por frases; no implica una estimación de compás musical.
 
-Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Las líneas vacías y los rótulos como `CORO` se conservan; los saltos simples se reorganizan según el acorde. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
+Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Se conservan los saltos de línea explícitos dentro del texto, las líneas vacías y los rótulos como `CORO`. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
 
 El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
 

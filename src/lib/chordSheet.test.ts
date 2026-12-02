@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { chordAnchor, sheetLines, wordSpans } from "./chordSheet";
 import type { ChordSegment, LyricSegment } from "./types";
 import example from "../../fixtures/chord-rows.json";
+import complete from "../../fixtures/complete-phrase.json";
 const chord = (
   start_ms: number,
   end_ms: number,
@@ -52,12 +53,10 @@ it("anchors each change above the corresponding timed word", () => {
     [
       ["Yo", ["Bb"]],
       ["no", []],
-    ],
-    [
       ["sé", ["F"]],
       ["que", []],
+      ["sucedió,", ["Gm"]],
     ],
-    [["sucedió,", ["Gm"]]],
   ]);
 });
 it("manual anchors override the automatic position and use Unicode code points", () => {
@@ -86,30 +85,34 @@ it("keeps intro chords away from lyrics when they end before the singer enters",
   ).toBeNull();
 });
 
-it("splits within a phrase and joins words across Whisper phrases for the same chord", () => {
+it("keeps complete phrases with all changes and repeats a sustained chord on the next phrase", () => {
   const snapshot = JSON.stringify(example);
   const rows = sheetLines(example.lyrics, example.chords);
   expect(rows.map((r) => r.text)).toEqual(example.expected_rows);
   expect(
     rows.map((r) => r.words.flatMap((w) => w.chords.map((c) => c.label))),
-  ).toEqual([["C"], ["Em"], ["F"]]);
+  ).toEqual([
+    ["C", "Em"],
+    ["Em", "F"],
+  ]);
   expect(JSON.stringify(example)).toBe(snapshot);
 });
 
-it("ends a chord row at its end time even when the next chord starts later", () => {
+it("keeps a phrase together through an interval without a chord", () => {
   const rows = sheetLines(example.lyrics, [
     chord(0, 2000, "C"),
     chord(4000, 8000, "Em"),
   ]);
   expect(rows.map((r) => r.text)).toEqual([
-    "Hoy canto",
-    "y sigo",
+    "Hoy canto y sigo",
     "con mi guitarra",
   ]);
-  expect(rows[1].words.every((w) => w.chords.length === 0)).toBe(true);
+  expect(rows[0].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual([
+    "C",
+  ]);
 });
 
-it("lets a manual word position move the row boundary", () => {
+it("moves a manual chord position without breaking the phrase", () => {
   const rows = sheetLines(example.lyrics, [
     chord(0, 4000, "C"),
     {
@@ -118,17 +121,22 @@ it("lets a manual word position move the row boundary", () => {
     },
   ]);
   expect(rows.map((r) => r.text)).toEqual([
-    "Hoy canto",
-    "y sigo con mi guitarra",
+    "Hoy canto y sigo",
+    "con mi guitarra",
   ]);
+  expect(rows[0].words[2].chords.map((c) => c.label)).toEqual(["Em"]);
 });
 
-it("keeps separately timed repetitions of a chord on separate rows", () => {
+it("keeps repeated chords on the same phrase row", () => {
   const rows = sheetLines(
     [lyric],
     [chord(0, 3000, "C"), chord(3000, 8000, "C")],
   );
-  expect(rows.map((r) => r.text)).toEqual(["Yo no sé", "que sucedió,"]);
+  expect(rows.map((r) => r.text)).toEqual([lyric.text]);
+  expect(rows[0].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual([
+    "C",
+    "C",
+  ]);
 });
 
 it("never duplicates a word when several changes land inside it", () => {
@@ -138,13 +146,13 @@ it("never duplicates a word when several changes land inside it", () => {
     chord(2000, 8000, "Fm"),
   ]);
   expect(rows.map((r) => r.text)).toEqual([
-    "Hoy canto",
-    "y sigo con mi guitarra",
+    "Hoy canto y sigo",
+    "con mi guitarra",
   ]);
   expect(rows[0].words[0].chords.map((c) => c.label)).toEqual(["C", "F"]);
 });
 
-it("uses adjacent manual anchors rather than approximate timing when word times are absent", () => {
+it("keeps all manual anchors on a complete phrase without word times", () => {
   const rows = sheetLines(
     [{ ...lyric, words: [] }],
     [
@@ -162,5 +170,63 @@ it("uses adjacent manual anchors rather than approximate timing when word times 
       },
     ],
   );
-  expect(rows.map((r) => r.text)).toEqual(["Yo no", "sé que", "sucedió,"]);
+  expect(rows.map((r) => r.text)).toEqual([lyric.text]);
+  expect(rows[0].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual([
+    "Bb",
+    "F",
+    "Gm",
+  ]);
+});
+
+it.each(["lyrics", "fragments"] as const)(
+  "keeps the four changes together for %s",
+  (key) => {
+    const rows = sheetLines(complete[key], complete.chords);
+    expect(rows.map((r) => r.text)).toEqual([complete.expected_row]);
+    expect(rows[0].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual([
+      "Em",
+      "F",
+      "Fm",
+      "C",
+    ]);
+  },
+);
+
+it.each([
+  { labels: ["Am", "Dm", "E"], positions: [0, 2, 4] },
+  { labels: ["Bm", "G", "D", "A", "F#"], positions: [0, 1, 2, 4, 6] },
+])("uses the same full-phrase format for $labels", ({ labels, positions }) => {
+  const text = "Hoy miro la luna desde mi ventana";
+  const spans = wordSpans(text);
+  const changes = labels.map((label, i) => ({
+    ...chord(positions[i] * 1000, (positions[i + 1] ?? 7) * 1000, label),
+    lyric_anchor: {
+      lyric_index: 0,
+      char_index: spans[positions[i]].start_char,
+    },
+  }));
+  const rows = sheetLines([{ text, start_ms: 0, end_ms: 7000 }], changes);
+  expect(rows.map((r) => r.text)).toEqual([text]);
+  expect(rows[0].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual(
+    labels,
+  );
+});
+
+it("preserves short phrases separated by punctuation, pauses or explicit line breaks", () => {
+  const rows = sheetLines(
+    [
+      { text: "Vuelve.", start_ms: 0, end_ms: 1000 },
+      { text: "conmigo", start_ms: 1000, end_ms: 2000 },
+      { text: "ahora", start_ms: 4000, end_ms: 5000 },
+      { text: "primera línea\nsegunda línea", start_ms: 6000, end_ms: 8000 },
+    ],
+    [],
+  );
+  expect(rows.map((r) => r.text)).toEqual([
+    "Vuelve.",
+    "conmigo",
+    "ahora",
+    "primera línea",
+    "segunda línea",
+  ]);
 });

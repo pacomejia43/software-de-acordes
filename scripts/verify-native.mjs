@@ -292,18 +292,19 @@ try {
     alignment,
   );
   const readingRows = await page
-    .locator(".sheet-line[data-chord-row]")
+    .locator(".sheet-line[data-reading-row]")
     .evaluateAll((rows) =>
-      rows
-        .slice(0, 3)
-        .map((row) =>
-          [...row.querySelectorAll(".sheet-word-text")]
-            .map((w) => w.textContent)
-            .join(" "),
-        ),
+      rows.map((row) =>
+        [...row.querySelectorAll(".sheet-word-text")]
+          .map((w) => w.textContent)
+          .join(" "),
+      ),
     );
-  assert.deepEqual(readingRows, ["Yo no", "sé que", "sucedió,"]);
-  check("Lyrics start a new reading row at each chord boundary", readingRows);
+  assert.deepEqual(readingRows, ["Yo no sé que sucedió,", "Pero me voy,"]);
+  check(
+    "Complete lyric phrases retain multiple chord changes on one row",
+    readingRows,
+  );
   const sheetSize = () =>
     page
       .getByTestId("chord-sheet")
@@ -376,11 +377,69 @@ try {
   });
   assert(
     (await fs.readFile(sheetExport, "utf8")).includes(
-      "Bb\nYo\n\nF\nno sé que\n\nGm\nsucedió,",
+      "Bb F         Gm\nYo no sé que sucedió,",
     ),
   );
   check("Manual word position persists and exports above lyrics");
   const savedGuide = document.edits;
+  const completePhrase = JSON.parse(
+    await fs.readFile(path.join(root, "fixtures/complete-phrase.json"), "utf8"),
+  );
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: { lyrics: completePhrase.fragments, chords: completePhrase.chords },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: "Acorde Fm sobre tu", exact: true })
+    .waitFor();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const completePhraseGeometry = await page.evaluate(() => {
+    const rows = [
+      ...document.querySelectorAll(".sheet-line[data-reading-row]"),
+    ];
+    const words = [...rows[0].querySelectorAll(".sheet-word-text")];
+    const chords = [...rows[0].querySelectorAll("[data-chord]")];
+    const wordTops = words.map((w) => w.getBoundingClientRect().top);
+    const chordTops = chords.map((c) => c.getBoundingClientRect().top);
+    return {
+      rows: rows.length,
+      text: words.map((w) => w.textContent).join(" "),
+      chords: chords.map((c) => c.getAttribute("data-chord")),
+      wordSpread: Math.max(...wordTops) - Math.min(...wordTops),
+      chordSpread: Math.max(...chordTops) - Math.min(...chordTops),
+    };
+  });
+  assert.equal(completePhraseGeometry.rows, 1);
+  assert.equal(completePhraseGeometry.text, completePhrase.expected_row);
+  assert.deepEqual(completePhraseGeometry.chords, ["Em", "F", "Fm", "C"]);
+  assert(
+    completePhraseGeometry.wordSpread < 1 &&
+      completePhraseGeometry.chordSpread < 1,
+  );
+  await page.screenshot({ path: path.join(output, "08-complete-phrase.png") });
+  const completePhraseExport = path.join(output, "Frase completa.txt");
+  await invoke("export_song", {
+    id: song.id,
+    format: "txt",
+    destination: completePhraseExport,
+  });
+  assert(
+    (await fs.readFile(completePhraseExport, "utf8")).includes(
+      completePhrase.expected_text,
+    ),
+  );
+  check(
+    "Fragmented transcription shows four chords over one full phrase and exports identically",
+    completePhraseGeometry,
+  );
+  document = await invoke("get_song", { id: song.id });
   const longText = Array.from({ length: 35 }, (_, i) => `palabra${i + 1}`).join(
     " ",
   );
@@ -422,7 +481,7 @@ try {
   assert(rowGeometry.pageWidth <= rowGeometry.viewport + 1);
   await page.screenshot({ path: path.join(output, "07-long-reading-row.png") });
   check(
-    "A long chord row stays together and scrolls inside the sheet at 1024 × 768",
+    "A long lyric phrase stays together and scrolls inside the sheet at 1024 × 768",
     rowGeometry,
   );
   document = await invoke("get_song", { id: song.id });

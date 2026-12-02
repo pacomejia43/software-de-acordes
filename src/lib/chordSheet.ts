@@ -81,7 +81,6 @@ export interface SheetLine {
   kind: "lyric" | "section" | "blank";
   text: string;
   words: SheetWord[];
-  chord: ChordSegment | null;
 }
 export function sheetLines(
   lyrics: LyricSegment[],
@@ -92,6 +91,7 @@ export function sheetLines(
     anchor: chordAnchor(chord, lyrics),
   }));
   const phrases: SheetLine[] = [];
+  let lastWasFragment = false;
   lyrics.forEach((lyric, lyric_index) => {
     let offset = 0;
     const parts = lyric.text.split("\n");
@@ -99,7 +99,7 @@ export function sheetLines(
       .filter((p) => !isSectionHeading(p))
       .flatMap(wordSpans).length;
     let rank = 0;
-    for (const text of parts) {
+    for (const [partIndex, text] of parts.entries()) {
       const kind = !text.trim()
         ? "blank"
         : isSectionHeading(text)
@@ -138,68 +138,49 @@ export function sheetLines(
         );
         if (target) target.chords.push(chord);
       }
-      phrases.push({
+      const phrase: SheetLine = {
         lyric_index,
-        start_ms: lyric.start_ms,
-        end_ms: lyric.end_ms,
+        start_ms: words[0]?.start_ms ?? lyric.start_ms,
+        end_ms: words.at(-1)?.end_ms ?? lyric.end_ms,
         kind,
         text,
         words,
-        chord: null,
-      });
+      };
+      const fragment = kind === "lyric" && words.length <= 2;
+      const previous = phrases.at(-1);
+      if (
+        fragment &&
+        lastWasFragment &&
+        partIndex === 0 &&
+        previous?.kind === "lyric" &&
+        phrase.start_ms >= previous.end_ms &&
+        phrase.start_ms - previous.end_ms <= 500 &&
+        phrase.end_ms - previous.start_ms <= 12000 &&
+        Array.from(`${previous.text} ${text}`).length <= 80
+      ) {
+        previous.words.push(...words);
+        previous.text += ` ${text}`;
+        previous.end_ms = phrase.end_ms;
+      } else {
+        phrases.push(phrase);
+      }
+      lastWasFragment = fragment && !/[.!?…]["'»”)]*$/u.test(text.trim());
       offset += Array.from(text).length + 1;
     }
   });
-  // Positions, rather than Whisper's phrase boundaries, define the reading rows.
-  // Manual anchors move those boundaries without modifying saved words or times.
-  const words = phrases
-    .filter((p) => p.kind === "lyric")
-    .flatMap((p) => p.words);
-  const owners = new Map<SheetWord, ChordSegment>();
-  const starts = words.flatMap((word, index) =>
-    word.chords.length ? [{ index, chord: word.chords.at(-1)! }] : [],
-  );
-  starts.forEach(({ index, chord }, i) => {
-    const next = starts[i + 1]?.index ?? words.length;
-    const adjacent = starts[i + 1]?.chord.start_ms === chord.end_ms;
-    let end = index + 1;
-    while (end < next && (adjacent || words[end].start_ms < chord.end_ms))
-      end++;
-    for (let j = index; j < end; j++) owners.set(words[j], chord);
-  });
-  const lines: SheetLine[] = [];
-  let previousPhrase = -1;
-  phrases.forEach((phrase, index) => {
-    if (phrase.kind !== "lyric") {
-      lines.push(phrase);
-      previousPhrase = -1;
-      return;
+  // A row is a complete phrase, regardless of how many chords it contains.
+  // Repeat an already sounding chord only when no onset for it is in this row.
+  for (const phrase of phrases) {
+    if (phrase.kind !== "lyric" || !phrase.words.length) continue;
+    const sustained = chords.find(
+      (c) =>
+        c.label !== "N" &&
+        c.start_ms <= phrase.start_ms &&
+        c.end_ms > phrase.start_ms,
+    );
+    if (sustained && !phrase.words.some((w) => w.chords.includes(sustained))) {
+      phrase.words[0].chords.unshift(sustained);
     }
-    for (const word of phrase.words) {
-      const chord = owners.get(word) ?? null;
-      const last = lines.at(-1);
-      if (
-        last?.kind === "lyric" &&
-        last.chord === chord &&
-        previousPhrase >= 0 &&
-        (chord || previousPhrase === index)
-      ) {
-        last.words.push(word);
-        last.text += ` ${word.text}`;
-        last.end_ms = Math.max(last.end_ms, word.end_ms);
-      } else {
-        lines.push({
-          lyric_index: word.lyric_index,
-          start_ms: word.start_ms,
-          end_ms: word.end_ms,
-          kind: "lyric",
-          text: word.text,
-          words: [word],
-          chord,
-        });
-      }
-      previousPhrase = index;
-    }
-  });
-  return lines;
+  }
+  return phrases;
 }

@@ -96,6 +96,6 @@
       "engine_version": "fixture"
     }
   ],
-  "expected_rows": ["Hoy canto", "y sigo con", "mi guitarra"],
-  "expected_text": "C\nHoy canto\n\nEm\ny  sigo con\n\nF\nmi guitarra\n\n"
+  "expected_rows": ["Hoy canto y sigo", "con mi guitarra"],
+  "expected_text": "C         Em\nHoy canto y  sigo\n\nEm  F\ncon mi guitarra\n\n"
 }

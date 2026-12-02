@@ -1,0 +1,134 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Simple desktop layout has readable controls and concise empty state",
+      "detail": {
+        "base": 16,
+        "controls": [14, 14, 14, 14],
+        "text": 167
+      }
+    },
+    {
+      "name": "Real Tauri bootstrap and local dependencies",
+      "detail": ["FFmpeg", "FFprobe", "Whisper", "yt-dlp", "Deno"]
+    },
+    {
+      "name": "Portable runtime and model resolve outside the project working directory"
+    },
+    {
+      "name": "Known Whisper model is checksum verified before import"
+    },
+    {
+      "name": "Native import, FFmpeg and Rust chord analysis",
+      "detail": ["C", "Am", "F", "G"]
+    },
+    {
+      "name": "Local audio playback, seeking and synchronized chord"
+    },
+    {
+      "name": "Edits save and reopen without overwriting original analysis"
+    },
+    {
+      "name": "Real native export"
+    },
+    {
+      "name": "Missing model preserves chords and corrections"
+    },
+    {
+      "name": "Reference format: blue chords exactly above monospace words",
+      "detail": {
+        "dx": 0,
+        "above": true,
+        "color": "rgb(22, 73, 223)",
+        "font": "\"IBM Plex Mono\", monospace"
+      }
+    },
+    {
+      "name": "Complete lyric phrases retain multiple chord changes on one row",
+      "detail": ["Yo no sé que sucedió,", "Pero me voy,"]
+    },
+    {
+      "name": "Large adjustable chord sheet, compact player and optional sequence",
+      "detail": {
+        "viewport": 960,
+        "sheet": 537.2000122070312,
+        "player": 96
+      }
+    },
+    {
+      "name": "Readable compact desktop layout at 1024 × 768",
+      "detail": {
+        "viewport": 1024,
+        "scroll": 1024,
+        "sheet": 351.20001220703125
+      }
+    },
+    {
+      "name": "Manual word position persists and exports above lyrics"
+    },
+    {
+      "name": "Fragmented transcription shows four chords over one full phrase and exports identically",
+      "detail": {
+        "rows": 1,
+        "text": "California en tu piel",
+        "chords": ["Em", "F", "Fm", "C"],
+        "wordSpread": 0,
+        "chordSpread": 0
+      }
+    },
+    {
+      "name": "A long lyric phrase stays together and scrolls inside the sheet at 1024 × 768",
+      "detail": {
+        "rows": 1,
+        "words": 35,
+        "spread": 0,
+        "sheetWidth": 776,
+        "sheetScroll": 4124,
+        "viewport": 1024,
+        "pageWidth": 1024
+      }
+    },
+    {
+      "name": "Actual local Spanish Whisper transcription with word timestamps",
+      "detail": {
+        "segments": 3,
+        "words": 23
+      }
+    },
+    {
+      "name": "Native UI cancels a running Whisper process and preserves saved analysis"
+    },
+    {
+      "name": "Local recording keeps F/Fm intro and C/Em/F/Fm progression in the native app",
+      "detail": {
+        "engine": "chroma-nnls-v2",
+        "firstStableChords": ["F", "Fm", "C", "Em", "F", "Fm"],
+        "harmonicMs": 11350
+      }
+    },
+    {
+      "name": "YouTube metadata replaces the video ID in the native heading, library and export offline",
+      "detail": {
+        "title": "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film"
+      }
+    },
+    {
+      "name": "Bundled UI has no external requests or page errors"
+    },
+    {
+      "name": "Native window has no horizontal page overflow",
+      "detail": {
+        "viewport": 1440,
+        "scroll": 1440,
+        "body": 1440
+      }
+    }
+  ],
+  "errors": [],
+  "external": [],
+  "dataDir": "D:\\mis-acordes\\.local\\native-verification-1796182903739",
+  "output": "D:\\mis-acordes\\test-results\\native-1796182903739",
+  "platform": "win32",
+  "nativeDialogs": "File/save OS dialogs not automated; native IPC paths exercised"
+}

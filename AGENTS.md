@@ -5,3 +5,9 @@
 - Usar `npm run desktop:release` para compilar el frontend, Rust/Tauri y actualizar esa misma carpeta. No crear carpetas de release con sufijos por funcionalidad ni volver a habilitar `--variant`.
 - Si el ejecutable está abierto, pedir que se guarden los cambios y se cierre la aplicación para actualizarlo; no crear otra release como alternativa.
 - Verificar la entrega integrada con las pruebas del proyecto y ambos recorridos nativos: `scripts/verify-native.mjs` y `scripts/verify-chord-bank.mjs`.
+
+# Presentación de letra y acordes
+
+- Para todas las canciones, mantener frases completas en un renglón con sus acordes encima de las palabras. Un cambio de acorde no inicia otro renglón; no imponer un número fijo de acordes por fila.
+- Conservar saltos explícitos, estrofas, secciones y anclajes manuales. El TXT debe usar el mismo criterio que la hoja de la aplicación.
+- Este estándar sustituye el anterior corte por intervalo de acorde. No confundir agrupación por frases con detección de compás musical. Referencia vigente: `docs/superpowers/specs/2026-12-01-complete-phrases.md`.

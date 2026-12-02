@@ -1,0 +1,89 @@
+{
+  "lyrics": [
+    {
+      "start_ms": 0,
+      "end_ms": 7000,
+      "text": "California en tu piel",
+      "words": [
+        {
+          "text": "California",
+          "start_ms": 0,
+          "end_ms": 3000,
+          "start_char": 0,
+          "end_char": 10
+        },
+        {
+          "text": "en",
+          "start_ms": 3000,
+          "end_ms": 4000,
+          "start_char": 11,
+          "end_char": 13
+        },
+        {
+          "text": "tu",
+          "start_ms": 4000,
+          "end_ms": 5000,
+          "start_char": 14,
+          "end_char": 16
+        },
+        {
+          "text": "piel",
+          "start_ms": 5000,
+          "end_ms": 7000,
+          "start_char": 17,
+          "end_char": 21
+        }
+      ]
+    }
+  ],
+  "fragments": [
+    { "start_ms": 0, "end_ms": 3000, "text": "California" },
+    { "start_ms": 3000, "end_ms": 4000, "text": "en" },
+    { "start_ms": 4000, "end_ms": 5000, "text": "tu" },
+    { "start_ms": 5000, "end_ms": 7000, "text": "piel" }
+  ],
+  "chords": [
+    {
+      "start_ms": 0,
+      "end_ms": 1500,
+      "label": "Em",
+      "root": 4,
+      "quality": "minor",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 1500,
+      "end_ms": 4000,
+      "label": "F",
+      "root": 5,
+      "quality": "major",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 4000,
+      "end_ms": 5000,
+      "label": "Fm",
+      "root": 5,
+      "quality": "minor",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 5000,
+      "end_ms": 7000,
+      "label": "C",
+      "root": 0,
+      "quality": "major",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    }
+  ],
+  "expected_row": "California en tu piel",
+  "expected_text": "Em F          Fm C\nCalifornia en tu piel\n\n"
+}

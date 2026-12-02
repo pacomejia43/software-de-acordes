@@ -5,8 +5,8 @@ import { ChordSheet } from "../components/ChordSheet";
 import example from "../../fixtures/chord-rows.json";
 it("marks the current lyric independently from the chord timeline", () => {
   const lyrics = [
-    { start_ms: 0, end_ms: 1000, text: "Primera frase" },
-    { start_ms: 1000, end_ms: 2000, text: "Segunda frase" },
+    { start_ms: 0, end_ms: 1000, text: "Primera frase." },
+    { start_ms: 1000, end_ms: 2000, text: "Segunda frase." },
   ];
   const markup = renderToStaticMarkup(
     createElement(ChordSheet, {
@@ -20,7 +20,7 @@ it("marks the current lyric independently from the chord timeline", () => {
   expect(markup).not.toMatch(/data-lyric-index="0"[^>]*aria-current="true"/);
 });
 
-it("follows the chord row when its words cross a transcription phrase boundary", () => {
+it("follows the full phrase including its sustained chord", () => {
   const markup = renderToStaticMarkup(
     createElement(ChordSheet, {
       lyrics: example.lyrics,
@@ -33,5 +33,5 @@ it("follows the chord row when its words cross a transcription phrase boundary",
     (tag) => tag.includes('aria-current="true"'),
   );
   expect(current).toHaveLength(1);
-  expect(current[0]).toContain('data-chord-row="Em"');
+  expect(current[0]).toContain('data-chord-row="Em F"');
 });

@@ -20,7 +20,7 @@ fn renders_chord_rows_above_their_anchored_words_and_preserves_blank_lines() {
     ])).unwrap();
     let text = export_text(&song);
     assert!(
-        text.contains("Bb\nYo no\n\nF\nsé que\n\nGm\nsucedió,\n"),
+        text.contains("Bb    F      Gm\nYo no sé que sucedió,\n"),
         "{text}"
     );
     assert!(text.contains("\n\nCORO\n"));
@@ -40,6 +40,24 @@ fn exported_rows_match_the_ui_across_whisper_phrase_boundaries() {
         mis_acordes_core::sheet::render(&song),
         fixture["expected_text"].as_str().unwrap()
     );
+}
+
+#[test]
+fn four_chords_and_fragmented_words_export_as_one_phrase() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/complete-phrase.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for key in ["lyrics", "fragments"] {
+        let mut song = store.create_song("Guía", "local").unwrap();
+        song.duration_ms = 7000;
+        song.lyrics = serde_json::from_value(fixture[key].clone()).unwrap();
+        song.chords = serde_json::from_value(fixture["chords"].clone()).unwrap();
+        assert_eq!(
+            mis_acordes_core::sheet::render(&song),
+            fixture["expected_text"].as_str().unwrap()
+        );
+    }
 }
 #[test]
 fn reads_word_timing_from_whisper_full_json() {
