@@ -1,0 +1,52 @@
+name: Intel Whisper diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: intel-diagnostic-${{ github.run_id }}
+          restore-keys: rust-macos-15-intel-${{ hashFiles('Cargo.lock') }}-
+      - uses: denoland/setup-deno@v2.0.5
+        with:
+          deno-version: v2.x
+      - run: brew install ffmpeg cmake
+      - run: npm ci
+      - name: Prepare original helper and pinned model
+        run: node scripts/prepare-runtime.mjs --model small
+      - name: Compare thread counts and CPU backends
+        run: node scripts/diagnose-intel.mjs --alternative
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: intel-whisper-diagnostic
+          path: |
+            .local/intel-diagnostic-*/report.json
+            .local/intel-diagnostic-*/logs/*.log
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
