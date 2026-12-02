@@ -1,0 +1,109 @@
+[
+  {
+    "name": "contiguous duplicate chords",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 2000, "C", "harmonic"],
+      [2000, 3000, "Em", "harmonic"]
+    ],
+    "expected": [
+      [0, 2000, "C"],
+      [2000, 3000, "Em"]
+    ]
+  },
+  {
+    "name": "brief uncertain interruption",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1465, "N", "ambiguous"],
+      [1465, 2000, "C", "harmonic"]
+    ],
+    "expected": [[0, 2000, "C"]]
+  },
+  {
+    "name": "multiple short uncertain intervals",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1150, "N", "ambiguous"],
+      [1150, 1350, "N", "ambiguous"],
+      [1350, 2000, "C", "harmonic"]
+    ],
+    "expected": [[0, 2000, "C"]]
+  },
+  {
+    "name": "persistent uncertainty",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1501, "N", "ambiguous"],
+      [1501, 2000, "C", "harmonic"]
+    ],
+    "expected": [
+      [0, 1000, "C"],
+      [1000, 1501, "N"],
+      [1501, 2000, "C"]
+    ]
+  },
+  {
+    "name": "real silence",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1100, "N", "silence"],
+      [1100, 2000, "C", "harmonic"]
+    ],
+    "expected": [
+      [0, 1000, "C"],
+      [1000, 1100, "N"],
+      [1100, 2000, "C"]
+    ]
+  },
+  {
+    "name": "return after a different chord",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 2000, "Em", "harmonic"],
+      [2000, 3000, "C", "harmonic"]
+    ],
+    "expected": [
+      [0, 1000, "C"],
+      [1000, 2000, "Em"],
+      [2000, 3000, "C"]
+    ]
+  },
+  {
+    "name": "unannotated time gap",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1100, 2000, "C", "harmonic"]
+    ],
+    "expected": [
+      [0, 1000, "C"],
+      [1100, 2000, "C"]
+    ]
+  },
+  {
+    "name": "uncertainty at the beginning and end",
+    "input": [
+      [0, 100, "N", "ambiguous"],
+      [100, 1000, "C", "harmonic"],
+      [1000, 1100, "N", "ambiguous"]
+    ],
+    "expected": [
+      [0, 100, "N"],
+      [100, 1000, "C"],
+      [1000, 1100, "N"]
+    ]
+  },
+  {
+    "name": "manual rest",
+    "input": [
+      [0, 1000, "C", "manual"],
+      [1000, 1100, "N", "manual"],
+      [1100, 2000, "C", "manual"]
+    ],
+    "expected": [
+      [0, 1000, "C"],
+      [1000, 1100, "N"],
+      [1100, 2000, "C"]
+    ]
+  }
+]

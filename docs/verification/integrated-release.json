@@ -2,16 +2,16 @@
   "date": "2026-12-01",
   "passed": true,
   "executable": "D:\\mis-acordes\\release\\win32-x64\\Mis Acordes.exe",
-  "sha256": "84372EA8BEA63E612CB9E05D5D41C9DE28F75D2C185B8186A4F1F1D11650A92D",
-  "frontendTests": 29,
-  "rustTests": 35,
+  "sha256": "65919C421AEAE01487FFBBA8853A69C6A9C8F7AF7F46311D520B85A0F89B9E5B",
+  "frontendTests": 41,
+  "rustTests": 37,
   "packagingTests": 5,
   "separatorPythonTests": 9,
   "separatorRuntimeTests": 3,
-  "nativeChecks": 25,
+  "nativeChecks": 26,
   "chordBankChecks": 8,
-  "nativeEvidence": "docs/verification/local-separation-windows.json",
-  "chordBankEvidence": "docs/verification/local-separation-chord-bank-windows.json",
+  "nativeEvidence": "docs/verification/clean-chords-windows.json",
+  "chordBankEvidence": "docs/verification/clean-chords-bank-windows.json",
   "comparisonEvidence": "docs/verification/local-separation-comparison.json",
   "accuracyImprovementDemonstrated": false,
   "separationDefaultEnabled": false,
@@ -24,6 +24,7 @@
     "youtube-titles",
     "complete-lyric-phrases",
     "harmonic-engine-v2",
-    "local-whisper"
+    "local-whisper",
+    "clean-chord-reading"
   ]
 }

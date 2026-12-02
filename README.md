@@ -20,6 +20,8 @@ El formato es el mismo para todas las canciones, independientemente del número 
 
 Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Se conservan los saltos de línea explícitos dentro del texto, las líneas vacías y los rótulos como `CORO`. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
 
+La lectura elimina repeticiones redundantes: `C C Em` pasa a `C Em` cuando los C son contiguos o están separados por hasta 500 ms de evidencia dudosa. Se conservan silencios y retornos como `C Em C`. La hoja, el reproductor, la secuencia y el TXT usan el mismo criterio; el editor y el JSON conservan los intervalos originales. También funciona en canciones guardadas, sin volver a analizarlas. Detalles en [docs/chord-cleanup.md](docs/chord-cleanup.md).
+
 El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
 
 En **Ajustes → Separar voz antes de analizar** puedes activar la separación local experimental. Demucs separa voz, bajo, batería y otros instrumentos: los acordes se calculan con acompañamiento+bajo y Whisper recibe la voz; el reproductor conserva la mezcla original. Para usarlo en una canción guardada pulsa **Volver a analizar**. La copia Windows preparada incluye el auxiliar CPU y el modelo local; no necesita Python instalado ni conexión durante el análisis.

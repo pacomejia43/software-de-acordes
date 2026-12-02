@@ -447,6 +447,71 @@ try {
     completePhraseGeometry,
   );
   document = await invoke("get_song", { id: song.id });
+  const cleanFixture = JSON.parse(
+    await fs.readFile(path.join(root, "fixtures/clean-chords.json"), "utf8"),
+  );
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: { lyrics: cleanFixture.lyrics, chords: cleanFixture.chords },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  const cleanRow = page
+    .locator(".sheet-line[data-reading-row]")
+    .filter({ has: page.locator('[data-word="Está"]') });
+  assert.deepEqual(
+    await cleanRow
+      .locator("[data-chord]")
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-chord"))),
+    cleanFixture.expected_row_labels,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Acorde C sobre Está", exact: true })
+      .count(),
+    1,
+  );
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("1800");
+  assert.equal(await page.getByTestId("current-chord").innerText(), "C");
+  assert(
+    (
+      await page
+        .getByRole("button", { name: "Acorde C sobre Está", exact: true })
+        .getAttribute("class")
+    )?.includes("active"),
+  );
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  assert.deepEqual(
+    await page.locator(".sequence-row strong").allTextContents(),
+    ["C", "Em", "—", "F", "Fm", "C"],
+  );
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  await page.screenshot({ path: path.join(output, "11-clean-chords.png") });
+  const cleanExport = path.join(output, "Acordes limpios.txt");
+  await invoke("export_song", {
+    id: song.id,
+    format: "txt",
+    destination: cleanExport,
+  });
+  assert(
+    (await fs.readFile(cleanExport, "utf8")).includes(
+      cleanFixture.expected_text,
+    ),
+  );
+  document = await invoke("get_song", { id: song.id });
+  assert.equal(document.edits.chords.length, cleanFixture.chords.length);
+  assert.equal(document.edits.chords[0].end_ms, 1606);
+  check(
+    "Reading view, sequence and TXT remove redundant chords while keeping later returns and raw edits",
+    cleanFixture.expected_row_labels,
+  );
   const longText = Array.from({ length: 35 }, (_, i) => `palabra${i + 1}`).join(
     " ",
   );

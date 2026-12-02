@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowDownToLine,
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
+import { readableChords } from "../lib/chordDisplay";
 import type {
   ChordSegment,
   LyricSegment,
@@ -107,7 +108,8 @@ export function SongWorkspace({
     setDirty(true);
     onDirty(true);
   };
-  const activeChord = activeAt(chords, time);
+  const displayChords = useMemo(() => readableChords(chords), [chords]);
+  const activeChord = activeAt(displayChords, time);
   const waveform = Array.isArray(song.analysis.waveform)
     ? (song.analysis.waveform as number[])
     : [];
@@ -538,7 +540,7 @@ export function SongWorkspace({
                 )}
                 <ChordSheet
                   lyrics={lyrics}
-                  chords={chords}
+                  chords={displayChords}
                   time={time}
                   onSeek={seek}
                   textSize={textSize}
@@ -548,8 +550,8 @@ export function SongWorkspace({
                 <aside className="chord-sequence">
                   <h2>Secuencia</h2>
                   <div className="sequence-scroll">
-                    {chords.length ? (
-                      chords.map((c, i) => (
+                    {displayChords.length ? (
+                      displayChords.map((c, i) => (
                         <button
                           key={i}
                           className={`sequence-row ${c === activeChord ? "active" : ""}`}

@@ -237,7 +237,8 @@ fn chord_rows(
 
 pub fn render(song: &SongDocument) -> String {
     let lyrics = song.effective_lyrics();
-    let chords = song.effective_chords();
+    let display = crate::chord_display::readable_chords(song.effective_chords());
+    let chords = display.as_slice();
     let anchors: Vec<_> = chords.iter().map(|c| resolve_anchor(c, lyrics)).collect();
     let mut out = String::new();
     for row in chord_rows(lyrics, chords, &anchors) {

@@ -59,6 +59,22 @@ fn four_chords_and_fragmented_words_export_as_one_phrase() {
         );
     }
 }
+
+#[test]
+fn txt_cleans_consecutive_chords_without_losing_the_later_return() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/clean-chords.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let mut song = store.create_song("Guía", "local").unwrap();
+    song.duration_ms = 10000;
+    song.lyrics = serde_json::from_value(fixture["lyrics"].clone()).unwrap();
+    song.chords = serde_json::from_value(fixture["chords"].clone()).unwrap();
+    assert_eq!(
+        mis_acordes_core::sheet::render(&song),
+        fixture["expected_text"].as_str().unwrap()
+    );
+}
 #[test]
 fn reads_word_timing_from_whisper_full_json() {
     let value = serde_json::json!({"transcription":[{"offsets":{"from":1000,"to":4000},"text":" Yo no sé","tokens":[{"text":" Yo","offsets":{"from":1000,"to":1800}},{"text":" no","offsets":{"from":1800,"to":2600}},{"text":" sé","offsets":{"from":2600,"to":4000}}]}]});

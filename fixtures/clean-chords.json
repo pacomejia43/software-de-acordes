@@ -1,0 +1,138 @@
+{
+  "lyrics": [
+    {
+      "start_ms": 0,
+      "end_ms": 1000,
+      "text": "Antes",
+      "words": [
+        {
+          "text": "Antes",
+          "start_ms": 0,
+          "end_ms": 1000,
+          "start_char": 0,
+          "end_char": 5
+        }
+      ]
+    },
+    {
+      "start_ms": 1000,
+      "end_ms": 8000,
+      "text": "Está sola como ayer",
+      "words": [
+        {
+          "text": "Está",
+          "start_ms": 1350,
+          "end_ms": 3000,
+          "start_char": 0,
+          "end_char": 4
+        },
+        {
+          "text": "sola",
+          "start_ms": 3000,
+          "end_ms": 5000,
+          "start_char": 5,
+          "end_char": 9
+        },
+        {
+          "text": "como",
+          "start_ms": 5000,
+          "end_ms": 6500,
+          "start_char": 10,
+          "end_char": 14
+        },
+        {
+          "text": "ayer",
+          "start_ms": 6500,
+          "end_ms": 8000,
+          "start_char": 15,
+          "end_char": 19
+        }
+      ]
+    }
+  ],
+  "chords": [
+    {
+      "start_ms": 213,
+      "end_ms": 1606,
+      "label": "C",
+      "root": 0,
+      "quality": "major",
+      "score": 0.69,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 1606,
+      "end_ms": 2071,
+      "label": "N",
+      "root": null,
+      "quality": null,
+      "score": 0.34,
+      "evidence_kind": "ambiguous",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 2071,
+      "end_ms": 2628,
+      "label": "C",
+      "root": 0,
+      "quality": "major",
+      "score": 0.76,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 2628,
+      "end_ms": 4671,
+      "label": "Em",
+      "root": 4,
+      "quality": "minor",
+      "score": 0.75,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 4671,
+      "end_ms": 4857,
+      "label": "N",
+      "root": null,
+      "quality": null,
+      "score": 0.34,
+      "evidence_kind": "ambiguous",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 4857,
+      "end_ms": 6158,
+      "label": "F",
+      "root": 5,
+      "quality": "major",
+      "score": 0.7,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 6158,
+      "end_ms": 7272,
+      "label": "Fm",
+      "root": 5,
+      "quality": "minor",
+      "score": 0.7,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 7272,
+      "end_ms": 9966,
+      "label": "C",
+      "root": 0,
+      "quality": "major",
+      "score": 0.7,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    }
+  ],
+  "expected_labels": ["C", "Em", "N", "F", "Fm", "C"],
+  "expected_row_labels": ["C", "Em", "F", "Fm", "C"],
+  "expected_text": "C\nAntes\n\nC Em F    Fm   C\nEstá sola como ayer\n\n"
+}

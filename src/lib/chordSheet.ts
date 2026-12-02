@@ -1,4 +1,5 @@
 import type { ChordSegment, LyricAnchor, LyricSegment } from "./types";
+import { readableChords } from "./chordDisplay";
 export function isSectionHeading(text: string) {
   return /^(CORO|ESTROFA|VERSO|INTRO|PUENTE|OUTRO|PRE[- ]?CORO|INSTRUMENTAL)(\s+\d+)?[:.]?$/.test(
     text.trim(),
@@ -86,6 +87,7 @@ export function sheetLines(
   lyrics: LyricSegment[],
   chords: ChordSegment[],
 ): SheetLine[] {
+  chords = readableChords(chords);
   const anchors = chords.map((chord) => ({
     chord,
     anchor: chordAnchor(chord, lyrics),

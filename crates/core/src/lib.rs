@@ -1,3 +1,4 @@
+pub mod chord_display;
 pub mod chords;
 pub mod lyrics;
 pub mod media;

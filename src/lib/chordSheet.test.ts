@@ -3,6 +3,7 @@ import { chordAnchor, sheetLines, wordSpans } from "./chordSheet";
 import type { ChordSegment, LyricSegment } from "./types";
 import example from "../../fixtures/chord-rows.json";
 import complete from "../../fixtures/complete-phrase.json";
+import clean from "../../fixtures/clean-chords.json";
 const chord = (
   start_ms: number,
   end_ms: number,
@@ -127,7 +128,7 @@ it("moves a manual chord position without breaking the phrase", () => {
   expect(rows[0].words[2].chords.map((c) => c.label)).toEqual(["Em"]);
 });
 
-it("keeps repeated chords on the same phrase row", () => {
+it("shows one sustained chord instead of consecutive duplicate labels", () => {
   const rows = sheetLines(
     [lyric],
     [chord(0, 3000, "C"), chord(3000, 8000, "C")],
@@ -135,8 +136,18 @@ it("keeps repeated chords on the same phrase row", () => {
   expect(rows.map((r) => r.text)).toEqual([lyric.text]);
   expect(rows[0].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual([
     "C",
-    "C",
   ]);
+});
+
+it("cleans the carried chord and its brief ambiguous interruption in every phrase", () => {
+  const snapshot = JSON.stringify(clean);
+  const rows = sheetLines(clean.lyrics, clean.chords);
+  expect(rows.map((r) => r.text)).toEqual(["Antes", "Está sola como ayer"]);
+  expect(rows[1].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual(
+    clean.expected_row_labels,
+  );
+  expect(rows[1].words[0].chords.map((c) => c.label)).toEqual(["C", "Em"]);
+  expect(JSON.stringify(clean)).toBe(snapshot);
 });
 
 it("never duplicates a word when several changes land inside it", () => {

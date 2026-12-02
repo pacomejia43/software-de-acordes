@@ -3,6 +3,7 @@ import { Music2 } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
 import { sheetLines, chordAnchor } from "../lib/chordSheet";
 import { activeAt, clock } from "../lib/timeline";
+import { readableChords } from "../lib/chordDisplay";
 
 export function ChordSheet({
   lyrics,
@@ -17,11 +18,16 @@ export function ChordSheet({
   onSeek: (time: number) => void;
   textSize?: number;
 }) {
-  const lines = useMemo(() => sheetLines(lyrics, chords), [lyrics, chords]);
-  const active = activeAt(chords, time);
+  const displayChords = useMemo(() => readableChords(chords), [chords]);
+  const lines = useMemo(
+    () => sheetLines(lyrics, displayChords),
+    [lyrics, displayChords],
+  );
+  const active = activeAt(displayChords, time);
   const instrumental = useMemo(
-    () => chords.filter((c) => c.label !== "N" && !chordAnchor(c, lyrics)),
-    [lyrics, chords],
+    () =>
+      displayChords.filter((c) => c.label !== "N" && !chordAnchor(c, lyrics)),
+    [lyrics, displayChords],
   );
   return (
     <div
