@@ -24,8 +24,9 @@ Windows cuenta con verificación nativa de la aplicación. CI incluye compilaci�
 ### Windows
 
 1. Instala FFmpeg, por ejemplo desde PowerShell con `winget install --id Gyan.FFmpeg -e`. Después, vuelve a abrir Mis Acordes para que reciba el `PATH` actualizado.
-2. Extrae el ZIP y abre **Mis Acordes.exe**.
-3. Si el equipo no tiene Microsoft Edge WebView2 Runtime, instala el [runtime de Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. Instala [Microsoft Visual C++ v14 Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe), necesario para Whisper.
+3. Extrae el ZIP y abre **Mis Acordes.exe**.
+4. Si el equipo no tiene Microsoft Edge WebView2 Runtime, instala el [runtime de Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ### Linux
 
@@ -85,6 +86,25 @@ El panel **Herramientas** reúne siete tareas:
 | Exportación | PDF, ChordPro y TXT como guías de lectura; JSON con análisis y ediciones originales. |
 
 **Guardar práctica** conserva por canción el bucle, tono, ritmo y secciones. Las exportaciones de guía aplican el tono y la cejilla elegidos; el JSON conserva los datos sin transponer.
+
+## Capturas
+
+Capturas reales de Windows con una canción de ejemplo. La hoja mantiene los acordes encima de las palabras y destaca el que toca.
+
+![Letra y acordes sincronizados en Mis Acordes](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/hoja-de-acordes.png)
+
+<details>
+<summary>Ver el mezclador y el banco de guitarra</summary>
+
+El mezclador controla voz, bajo, batería y otros instrumentos; requiere el separador local opcional.
+
+![Mezclador local de cuatro pistas](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/mezclador-local.png)
+
+El banco muestra posiciones, dedos y cejillas de los acordes de guitarra.
+
+![Banco de acordes de guitarra con el diagrama de Fa menor](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/banco-de-guitarra.png)
+
+</details>
 
 ## Separación opcional con Demucs
 
