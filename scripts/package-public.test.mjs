@@ -14,10 +14,11 @@ async function write(root, name, text = name) {
 }
 
 async function fixture(t, platform = "win32") {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "mis-acordes-public-"));
+  const temporaryRoot = await fs.realpath(os.tmpdir());
+  const root = await fs.mkdtemp(path.join(temporaryRoot, "mis-acordes-public-"));
   t.after(async () => {
     const resolved = path.resolve(root);
-    assert(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
+    assert(resolved.startsWith(temporaryRoot + path.sep));
     assert(path.basename(resolved).startsWith("mis-acordes-public-"));
     await fs.rm(resolved, { recursive: true, force: true });
   });

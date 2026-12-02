@@ -49,13 +49,15 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/cache@v6.1.0
+      - uses: actions/cache/restore@v6.1.0
+        id: cargo-cache
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: rust-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+          key: rust-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: rust-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-
       - uses: denoland/setup-deno@v2.0.5
         with:
           deno-version: v2.x
@@ -90,6 +92,11 @@ jobs:
       - run: npm run desktop:release
       - name: Create public archive
         run: node scripts/package-public.mjs
+      - name: Verify extracted archive and actual local transcription
+        run: |
+          cargo build -p mis-acordes-core --bin mis-acordes-cli --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/verify-public.mjs
       - name: Checksums
         run: |
           $files = Get-ChildItem '.local/publish' -File | Where-Object { $_.Extension -in '.zip', '.gz' }
@@ -106,6 +113,14 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      - uses: actions/cache/save@v6.1.0
+        if: always()
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
   publish:
     name: Publish release

@@ -88,7 +88,7 @@ El panel **Herramientas** reúne siete tareas:
 
 ## Separación opcional con Demucs
 
-Las descargas públicas **no incluyen Demucs ni sus pesos**: las condiciones de redistribución del modelo HTDemucs no están claras. El código de Demucs y sus pesos tienen condiciones distintas; consulta [THIRD_PARTY.md](THIRD_PARTY.md).
+Las descargas públicas **no incluyen Demucs ni sus pesos**: las condiciones de redistribución del modelo HTDemucs no están claras. El código de Demucs y sus pesos tienen condiciones distintas; consulta [THIRD_PARTY.md](https://github.com/rodrigo2392/mis-acordes/blob/main/THIRD_PARTY.md).
 
 Si quieres prepararlo para uso local, clona este repositorio, instala Node y [uv](https://docs.astral.sh/uv/getting-started/installation/) y ejecuta explícitamente:
 
@@ -139,9 +139,9 @@ node scripts/package-public.mjs
 
 La primera orden actualiza la única carpeta `release/<plataforma>-<arquitectura>/`; cierra la aplicación antes de reemplazarla. La segunda prepara el archivo público con Whisper y small, excluyendo las herramientas externas y Demucs. No se crean variantes por funcionalidad.
 
-La verificación nativa Windows se ejecuta con `node scripts/verify-native.mjs` y `node scripts/verify-chord-bank.mjs`; `node scripts/verify-practice.mjs` comprueba las herramientas de práctica. Usan bibliotecas aisladas. Detalles en [docs/verification.md](docs/verification.md).
+La verificación nativa Windows se ejecuta con `node scripts/verify-native.mjs` y `node scripts/verify-chord-bank.mjs`; `node scripts/verify-practice.mjs` comprueba las herramientas de práctica. Usan bibliotecas aisladas. `node scripts/verify-public.mjs` comprueba el archivo público extraído y una transcripción real con sus recursos. Detalles en [docs/verification.md](https://github.com/rodrigo2392/mis-acordes/blob/main/docs/verification.md).
 
-Código: `crates/core/` contiene el análisis y la biblioteca; `src-tauri/`, la integración de escritorio; `src/`, la interfaz; `scripts/`, preparación, empaquetado y comprobaciones. Las reglas de lectura se explican en [limpieza de acordes](docs/chord-cleanup.md), [seguimiento](docs/chord-follow.md) y [diagramas al pasar el cursor](docs/chord-hover.md).
+Código: `crates/core/` contiene el análisis y la biblioteca; `src-tauri/`, la integración de escritorio; `src/`, la interfaz; `scripts/`, preparación, empaquetado y comprobaciones. Las reglas de lectura se explican en [limpieza de acordes](https://github.com/rodrigo2392/mis-acordes/blob/main/docs/chord-cleanup.md), [seguimiento](https://github.com/rodrigo2392/mis-acordes/blob/main/docs/chord-follow.md) y [diagramas al pasar el cursor](https://github.com/rodrigo2392/mis-acordes/blob/main/docs/chord-hover.md).
 
 ## Licencia
 
