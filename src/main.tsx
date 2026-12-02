@@ -1,5 +1,6 @@
 import React from "react";
 import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles.css";

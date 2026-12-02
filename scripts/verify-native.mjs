@@ -512,6 +512,208 @@ try {
     "Reading view, sequence and TXT remove redundant chords while keeping later returns and raw edits",
     cleanFixture.expected_row_labels,
   );
+  const followLabels = ["C", "G", "Am", "F"];
+  const followLyrics = Array.from({ length: 20 }, (_, i) => ({
+    start_ms: i * 500,
+    end_ms: (i + 1) * 500,
+    text: `Frase ${i + 1} de prueba.`,
+    words: [],
+  }));
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: {
+      lyrics: followLyrics,
+      chords: followLyrics.map((l, i) => ({
+        ...guideChords[0],
+        start_ms: l.start_ms,
+        end_ms: l.end_ms,
+        label: followLabels[i % 4],
+        lyric_anchor: null,
+      })),
+    },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const followButton = page.getByRole("button", {
+    name: "Seguir acorde actual",
+    exact: true,
+  });
+  assert.equal(await followButton.getAttribute("aria-pressed"), "true");
+  const waitForVisibleChord = (label) =>
+    page.waitForFunction((label) => {
+      const root = document.querySelector(".chord-sheet");
+      const target = root?.querySelector('button[data-current-chord="true"]');
+      if (!root || !target) return false;
+      if (target.getAttribute("data-chord") !== label) return false;
+      const bounds = root.getBoundingClientRect(),
+        rect = target.getBoundingClientRect();
+      return (
+        rect.left >= bounds.left + 3 &&
+        rect.right <= bounds.right - 3 &&
+        rect.top >= bounds.top + 3 &&
+        rect.bottom <= bounds.bottom - 3
+      );
+    }, label);
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("7500");
+  await waitForVisibleChord("F");
+  const followGeometry = await page
+    .getByTestId("chord-sheet")
+    .evaluate((root) => {
+      const targets = [
+        ...root.querySelectorAll('button[data-current-chord="true"]'),
+      ];
+      const target = targets[0],
+        style = getComputedStyle(target);
+      return {
+        count: targets.length,
+        label: target.textContent,
+        row: target
+          .closest("[data-lyric-index]")
+          .getAttribute("data-lyric-index"),
+        top: root.scrollTop,
+        left: root.scrollLeft,
+        color: style.color,
+        background: style.backgroundColor,
+        weight: style.fontWeight,
+        pageY: window.scrollY,
+      };
+    });
+  assert.equal(followGeometry.count, 1);
+  assert.equal(followGeometry.label, "F");
+  assert.equal(followGeometry.row, "15");
+  assert(followGeometry.top > 500 && followGeometry.left === 0);
+  assert.equal(followGeometry.pageY, 0);
+  assert.equal(followGeometry.color, "rgb(255, 255, 255)");
+  assert.equal(followGeometry.background, "rgb(36, 91, 181)");
+  assert.equal(followGeometry.weight, "600");
+  await page.getByTestId("chord-sheet").hover();
+  await page.mouse.wheel(0, -350);
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".follow-toggle")?.getAttribute("aria-pressed") ===
+      "false",
+  );
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const manualTop = await page
+    .getByTestId("chord-sheet")
+    .evaluate((root) => root.scrollTop);
+  assert(manualTop < followGeometry.top - 50);
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("1000");
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert(
+    Math.abs(
+      (await page
+        .getByTestId("chord-sheet")
+        .evaluate((root) => root.scrollTop)) - manualTop,
+    ) < 2,
+  );
+  await followButton.click();
+  await waitForVisibleChord("Am");
+  await page.getByTestId("chord-sheet").focus();
+  const beforeKeyboardScroll = await page
+    .getByTestId("chord-sheet")
+    .evaluate((root) => root.scrollTop);
+  await page.keyboard.press("PageDown");
+  assert.equal(await followButton.getAttribute("aria-pressed"), "false");
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert(
+    (await page.getByTestId("chord-sheet").evaluate((root) => root.scrollTop)) >
+      beforeKeyboardScroll + 50,
+  );
+  await followButton.click();
+  await waitForVisibleChord("Am");
+  await page.screenshot({ path: path.join(output, "12-follow-vertical.png") });
+  check(
+    "One high-contrast current chord follows vertically; wheel/keyboard pause and Seguir resumes inside the sheet",
+    followGeometry,
+  );
+
+  document = await invoke("get_song", { id: song.id });
+  const wideWords = Array.from({ length: 40 }, (_, i) => `palabra${i + 1}`);
+  const wideLabels = ["C", "Em", "F", "Fm", "G"];
+  const widePositions = [0, 9, 18, 27, 35];
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: {
+      lyrics: [
+        { start_ms: 0, end_ms: 12000, text: wideWords.join(" "), words: [] },
+      ],
+      chords: wideLabels.map((label, i) => ({
+        ...guideChords[0],
+        label,
+        start_ms: i * 2400,
+        end_ms: (i + 1) * 2400,
+        lyric_anchor: {
+          lyric_index: 0,
+          char_index:
+            wideWords.slice(0, widePositions[i]).join(" ").length +
+            (widePositions[i] ? 1 : 0),
+        },
+      })),
+    },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("10500");
+  await waitForVisibleChord("G");
+  const horizontalFollow = await page
+    .getByTestId("chord-sheet")
+    .evaluate((root) => ({
+      left: root.scrollLeft,
+      top: root.scrollTop,
+      pageWidth: document.documentElement.scrollWidth,
+      viewport: innerWidth,
+    }));
+  assert(horizontalFollow.left > 1000 && horizontalFollow.top === 0);
+  assert(horizontalFollow.pageWidth <= horizontalFollow.viewport + 1);
+  await page.screenshot({
+    path: path.join(output, "13-follow-horizontal.png"),
+  });
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("2200");
+  await waitForVisibleChord("C");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("button", { name: "Reproducir", exact: true }).click();
+  await page.waitForFunction(
+    () => {
+      const root = document.querySelector(".chord-sheet");
+      const target = root?.querySelector('button[data-current-chord="true"]');
+      if (!root || target?.getAttribute("data-chord") !== "Em") return false;
+      const rect = target.getBoundingClientRect(),
+        bounds = root.getBoundingClientRect();
+      return (
+        root.scrollLeft > 100 &&
+        rect.left >= bounds.left &&
+        rect.right <= bounds.right
+      );
+    },
+    null,
+    { timeout: 6000 },
+  );
+  await page.getByRole("button", { name: "Pausar", exact: true }).click();
+  check(
+    "Long rows follow horizontally, backwards seek returns, reduced motion and real audio playback drive the current chord",
+    horizontalFollow,
+  );
+  document = await invoke("get_song", { id: song.id });
   const longText = Array.from({ length: 35 }, (_, i) => `palabra${i + 1}`).join(
     " ",
   );

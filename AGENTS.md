@@ -12,3 +12,4 @@
 - Conservar saltos explícitos, estrofas, secciones y anclajes manuales. El TXT debe usar el mismo criterio que la hoja de la aplicación.
 - Este estándar sustituye el anterior corte por intervalo de acorde. No confundir agrupación por frases con detección de compás musical. Referencia vigente: `docs/superpowers/specs/2026-12-01-complete-phrases.md`.
 - Limpiar repeticiones de lectura con el mismo criterio en hoja, reproductor, secuencia y TXT: unir etiquetas iguales contiguas y cortes N ambiguos de hasta 500 ms entre el mismo acorde; respetar silencios, huecos y cambios reales. Mantener análisis/ediciones originales en editor y JSON. Referencia: `docs/chord-cleanup.md`.
+- Destacar una sola aparición del acorde actual y seguirla dentro de la hoja, en ambos ejes. El desplazamiento manual pausa el seguimiento; «Seguir» lo reanuda. Respetar reducción de movimiento y conservar el foco. Referencia: `docs/chord-follow.md`.

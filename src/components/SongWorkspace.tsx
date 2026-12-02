@@ -15,6 +15,7 @@ import {
   X,
   Minus,
   Plus,
+  Crosshair,
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
@@ -71,6 +72,7 @@ export function SongWorkspace({
   const [showHistory, setShowHistory] = useState(false);
   const [showSequence, setShowSequence] = useState(false);
   const [textSize, setTextSize] = useState(20);
+  const [following, setFollowing] = useState(true);
   const audio = useRef<HTMLAudioElement>(null);
   const activeJob = job?.song_id === song.id ? job : null;
   const busy = !!activeJob;
@@ -86,6 +88,7 @@ export function SongWorkspace({
     setAudioError(false);
     setTime(0);
     setPlaying(false);
+    setFollowing(true);
     void api
       .audio(song.id)
       .then((src) => {
@@ -478,6 +481,20 @@ export function SongWorkspace({
               {!editing && (
                 <>
                   <button
+                    className="button follow-toggle"
+                    aria-label="Seguir acorde actual"
+                    aria-pressed={following}
+                    disabled={!displayChords.some((c) => c.label !== "N")}
+                    title={
+                      following
+                        ? "Desactivar seguimiento automático"
+                        : "Volver al acorde actual y seguirlo"
+                    }
+                    onClick={() => setFollowing(!following)}
+                  >
+                    <Crosshair size={17} /> Seguir
+                  </button>
+                  <button
                     className="button sequence-toggle"
                     aria-pressed={showSequence}
                     onClick={() => setShowSequence(!showSequence)}
@@ -539,11 +556,14 @@ export function SongWorkspace({
                   </p>
                 )}
                 <ChordSheet
+                  key={song.id}
                   lyrics={lyrics}
                   chords={displayChords}
                   time={time}
                   onSeek={seek}
                   textSize={textSize}
+                  follow={following}
+                  onFollowChange={setFollowing}
                 />
               </section>
               {showSequence && (

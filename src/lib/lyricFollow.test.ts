@@ -31,7 +31,24 @@ it("keeps the single displayed chord active throughout its brief uncertain gap",
     }),
   );
   expect(markup).toContain('class="active" aria-label="Acorde C sobre Está"');
+  expect(markup.match(/data-current-chord="true"/g)).toHaveLength(1);
+  expect(markup).toContain(
+    'aria-label="Acorde C sobre Está" data-chord="C" aria-current="true"',
+  );
   expect(markup).toContain('data-chord-row="C Em F Fm C"');
+});
+
+it("marks one current chord in instrumental passages too", () => {
+  const markup = renderToStaticMarkup(
+    createElement(ChordSheet, {
+      lyrics: [],
+      chords: clean.chords,
+      time: 1800,
+      onSeek: () => {},
+    }),
+  );
+  expect(markup.match(/data-current-chord="true"/g)).toHaveLength(1);
+  expect(markup).toContain('aria-label="Acorde instrumental C, 0:00"');
 });
 
 it("follows the full phrase including its sustained chord", () => {

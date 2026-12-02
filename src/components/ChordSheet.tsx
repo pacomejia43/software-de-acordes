@@ -1,9 +1,10 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import { Music2 } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
 import { sheetLines, chordAnchor } from "../lib/chordSheet";
 import { activeAt, clock } from "../lib/timeline";
 import { readableChords } from "../lib/chordDisplay";
+import { currentChordPosition, scrollForChord } from "../lib/chordFollow";
 
 export function ChordSheet({
   lyrics,
@@ -11,13 +12,18 @@ export function ChordSheet({
   time,
   onSeek,
   textSize = 20,
+  follow = true,
+  onFollowChange,
 }: {
   lyrics: LyricSegment[];
   chords: ChordSegment[];
   time: number;
   onSeek: (time: number) => void;
   textSize?: number;
+  follow?: boolean;
+  onFollowChange?: (enabled: boolean) => void;
 }) {
+  const sheet = useRef<HTMLDivElement>(null);
   const displayChords = useMemo(() => readableChords(chords), [chords]);
   const lines = useMemo(
     () => sheetLines(lyrics, displayChords),
@@ -29,11 +35,104 @@ export function ChordSheet({
       displayChords.filter((c) => c.label !== "N" && !chordAnchor(c, lyrics)),
     [lyrics, displayChords],
   );
+  const position = currentChordPosition(lines, active, time);
+  const instrumentalIndex = position
+    ? -1
+    : instrumental.findIndex((c) => c === active);
+  const targetKey = position
+    ? `${active?.start_ms}:line:${position.line}:${position.word}:${position.chord}`
+    : instrumentalIndex >= 0
+      ? `${active?.start_ms}:instrumental:${instrumentalIndex}`
+      : null;
+  useEffect(() => {
+    const root = sheet.current;
+    if (!root || !follow || !targetKey) return;
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const target = root.querySelector<HTMLElement>(
+          'button[data-current-chord="true"]',
+        );
+        if (!target) return;
+        const bounds = root.getBoundingClientRect();
+        const next = scrollForChord(
+          {
+            left: bounds.left + root.clientLeft,
+            top: bounds.top + root.clientTop,
+            width: root.clientWidth,
+            height: root.clientHeight,
+            scrollLeft: root.scrollLeft,
+            scrollTop: root.scrollTop,
+            scrollWidth: root.scrollWidth,
+            scrollHeight: root.scrollHeight,
+          },
+          target.getBoundingClientRect(),
+        );
+        if (next)
+          root.scrollTo({
+            ...next,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "auto"
+              : "smooth",
+          });
+      });
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(root);
+    reveal();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      if (root.isConnected)
+        root.scrollTo({
+          left: root.scrollLeft,
+          top: root.scrollTop,
+          behavior: "auto",
+        });
+    };
+  }, [follow, targetKey, textSize, lines]);
+  const pauseFollowing = () => {
+    if (!follow) return;
+    const root = sheet.current;
+    if (root)
+      root.scrollTo({
+        left: root.scrollLeft,
+        top: root.scrollTop,
+        behavior: "auto",
+      });
+    onFollowChange?.(false);
+  };
   return (
     <div
+      ref={sheet}
       className="chord-sheet"
       data-testid="chord-sheet"
+      tabIndex={0}
+      role="group"
+      aria-label="Hoja de letra y acordes"
       style={{ fontSize: textSize }}
+      onWheel={pauseFollowing}
+      onTouchMove={pauseFollowing}
+      onPointerDown={(e) => {
+        if (!(e.target as HTMLElement).closest("button")) pauseFollowing();
+      }}
+      onKeyDown={(e) => {
+        if (
+          [
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            "PageUp",
+            "PageDown",
+            "Home",
+            "End",
+          ].includes(e.key) ||
+          (e.key === " " && e.target === e.currentTarget)
+        )
+          pauseFollowing();
+      }}
     >
       {lines.map((line, i) =>
         line.kind === "blank" ? (
@@ -72,9 +171,29 @@ export function ChordSheet({
                       ? word.chords.map((c, k) => (
                           <Fragment key={k}>
                             <button
-                              className={c === active ? "active" : ""}
+                              className={
+                                position?.line === i &&
+                                position.word === j &&
+                                position.chord === k
+                                  ? "active"
+                                  : ""
+                              }
                               aria-label={`Acorde ${c.label} sobre ${word.text}`}
                               data-chord={c.label}
+                              aria-current={
+                                position?.line === i &&
+                                position.word === j &&
+                                position.chord === k
+                                  ? "true"
+                                  : undefined
+                              }
+                              data-current-chord={
+                                position?.line === i &&
+                                position.word === j &&
+                                position.chord === k
+                                  ? "true"
+                                  : undefined
+                              }
                               onClick={() =>
                                 onSeek(Math.max(c.start_ms, line.start_ms))
                               }
@@ -105,7 +224,13 @@ export function ChordSheet({
             {instrumental.map((c, i) => (
               <button
                 key={i}
-                className={c === active ? "active" : ""}
+                className={i === instrumentalIndex ? "active" : ""}
+                aria-label={`Acorde instrumental ${c.label}, ${clock(c.start_ms)}`}
+                aria-current={i === instrumentalIndex ? "true" : undefined}
+                data-current-chord={
+                  i === instrumentalIndex ? "true" : undefined
+                }
+                data-chord={c.label}
                 onClick={() => onSeek(c.start_ms)}
               >
                 <strong>{c.label}</strong>

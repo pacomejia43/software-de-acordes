@@ -706,6 +706,7 @@ button svg {
   min-height: 0;
   scrollbar-width: thin;
   scrollbar-color: #c8d0dc transparent;
+  overscroll-behavior: contain;
 }
 .sheet-line {
   display: flex;
@@ -743,8 +744,11 @@ button svg {
   border-radius: 2px;
 }
 .sheet-chords button.active {
-  background: #eaf1ff;
-  color: #0036d7;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 0 0 3px var(--blue);
+  border-radius: 3px;
 }
 .sheet-word-text {
   white-space: pre;
@@ -801,6 +805,23 @@ button svg {
 .sheet-instrumental small {
   font-size: 13px;
   color: #667085;
+}
+.sheet-instrumental button.active {
+  background: var(--blue);
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px var(--blue);
+}
+.sheet-instrumental button.active strong {
+  color: #fff;
+  font-weight: 600;
+}
+.sheet-instrumental button.active small {
+  color: #fff;
+}
+.follow-toggle[aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: #edf3ff;
 }
 .chord-sequence {
   border: 1px solid var(--line);
