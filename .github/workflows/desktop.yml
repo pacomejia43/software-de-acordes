@@ -35,6 +35,8 @@ jobs:
             arch: x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
     defaults:
       run:
         shell: pwsh

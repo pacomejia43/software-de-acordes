@@ -29,14 +29,14 @@ Windows cuenta con verificación nativa de la aplicación. CI incluye compilaci�
 
 ### Linux
 
-En Debian/Ubuntu con WebKitGTK 4.1 disponible:
+El binario Linux se compila en Ubuntu 24.04. Requiere un sistema compatible con glibc 2.39 o posterior y WebKitGTK 4.1:
 
 ```sh
-sudo apt install ffmpeg libwebkit2gtk-4.1-0
+sudo apt install ffmpeg libwebkit2gtk-4.1-0 libayatana-appindicator3-1 libxdo3
 tar -xzf mis-acordes-linux-x64.tar.gz
 ```
 
-Abre `mis-acordes` dentro de la carpeta extraída. En otras distribuciones instala los paquetes equivalentes de FFmpeg y WebKitGTK 4.1. El paquete usa bibliotecas del sistema; no es un AppImage autónomo.
+Abre `mis-acordes` dentro de la carpeta extraída. En otras distribuciones compatibles instala los paquetes equivalentes. Para sistemas anteriores, compila desde el código fuente. El paquete usa bibliotecas del sistema; no es un AppImage autónomo.
 
 ### macOS
 
@@ -46,7 +46,7 @@ Requiere macOS 12 o posterior. Instala FFmpeg con [Homebrew](https://formulae.br
 brew install ffmpeg
 ```
 
-Extrae el archivo de tu arquitectura y abre **Mis Acordes.app**. Puedes moverla a Aplicaciones. Al ser una aplicación sin firmar, macOS puede pedir confirmación: usa clic derecho → **Abrir**, o la opción **Abrir igualmente** en Privacidad y seguridad si el sistema la ofrece.
+Extrae el archivo de tu arquitectura y abre **Mis Acordes.app**. Puedes moverla a Aplicaciones. Si no detecta FFmpeg al abrir desde Finder, selecciona `ffmpeg` y `ffprobe` en Ajustes: Homebrew suele instalarlos en `/opt/homebrew/bin` (Apple Silicon) o `/usr/local/bin` (Intel). Al ser una aplicación sin firmar, macOS puede pedir confirmación: usa clic derecho → **Abrir**, o la opción **Abrir igualmente** en Privacidad y seguridad si el sistema la ofrece.
 
 ### YouTube y modelos
 
