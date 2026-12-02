@@ -11,12 +11,12 @@ use std::{
 const FFT: usize = 8192;
 const HOP: usize = 2048;
 const SR: u32 = 22050;
-const MIN_MIDI: i32 = 32;
-const BINS: usize = 80;
-const NOTES: usize = 60;
+const MIN_MIDI: i32 = 24;
+const BINS: usize = 88;
+const NOTES: usize = 72;
 const STATES: usize = 25;
 const N: usize = 24;
-pub const ENGINE: &str = "chroma-nnls-v1";
+pub const ENGINE: &str = "chroma-nnls-v2";
 const NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
 ];
@@ -25,6 +25,11 @@ struct Features {
     emissions: [f32; STATES],
     scores: [f32; STATES],
     silent: bool,
+}
+
+struct SpectralFrame {
+    spectrum: [f32; BINS],
+    rms: f32,
 }
 
 pub fn analyze_wav(
@@ -65,7 +70,7 @@ pub fn analyze_wav(
         };
     }
     let mut spectrum = vec![Complex32::default(); FFT];
-    let mut frames = Vec::with_capacity(total / HOP + 1);
+    let mut spectra = Vec::with_capacity(total / HOP + 1);
     let mut start = 0;
     while start < total {
         check_cancel(cancel)?;
@@ -86,7 +91,10 @@ pub fn analyze_wav(
         for value in &mut observed {
             *value = value.sqrt();
         }
-        frames.push(classify(&observed, &dictionary, rms));
+        spectra.push(SpectralFrame {
+            spectrum: observed,
+            rms,
+        });
         buffer.copy_within(HOP.., 0);
         for value in &mut buffer[FFT - HOP..] {
             *value = match samples.next() {
@@ -95,8 +103,33 @@ pub fn analyze_wav(
             };
         }
         start += HOP;
-        if frames.len() % 16 == 0 {
-            progress((start as f32 / total as f32).min(0.98));
+        if spectra.len() % 16 == 0 {
+            progress((start as f32 / total as f32).min(1.0) * 0.35);
+        }
+    }
+    // Separate sustained, narrow-band energy from short broadband attacks before
+    // NNLS. The compact log spectrum keeps memory bounded for hour-long files.
+    let mut harmonic = Vec::with_capacity(spectra.len());
+    for i in 0..spectra.len() {
+        check_cancel(cancel)?;
+        harmonic.push(harmonic_spectrum(&spectra, i));
+    }
+    let mut frames = Vec::with_capacity(spectra.len());
+    for (i, frame) in spectra.iter().enumerate() {
+        check_cancel(cancel)?;
+        // Integrate picked notes and weak thirds before deciding whether the
+        // evidence supports a chord; a single attack must not gate a whole bar.
+        let first = i.saturating_sub(3);
+        let last = (i + 4).min(harmonic.len());
+        let mut observed = [0.0; BINS];
+        for spectrum in &harmonic[first..last] {
+            for (sum, value) in observed.iter_mut().zip(spectrum) {
+                *sum += value / (last - first) as f32;
+            }
+        }
+        frames.push(classify(&observed, &dictionary, frame.rms));
+        if i % 16 == 0 {
+            progress(0.35 + 0.60 * i as f32 / spectra.len() as f32);
         }
     }
     let path = decode(&frames);
@@ -161,6 +194,28 @@ pub fn analyze_wav(
     Ok(result)
 }
 
+fn harmonic_spectrum(frames: &[SpectralFrame], index: usize) -> [f32; BINS] {
+    let mut out = [0.0; BINS];
+    let current = &frames[index].spectrum;
+    for bin in 0..BINS {
+        let mut temporal = [0.0; 17];
+        for (j, value) in temporal.iter_mut().enumerate() {
+            let i = (index + j).saturating_sub(8).min(frames.len() - 1);
+            *value = frames[i].spectrum[bin];
+        }
+        let mut spectral = [0.0; 7];
+        for (j, value) in spectral.iter_mut().enumerate() {
+            *value = current[(bin + j).saturating_sub(3).min(BINS - 1)];
+        }
+        let sustained = *temporal.select_nth_unstable_by(8, f32::total_cmp).1;
+        let broadband = *spectral.select_nth_unstable_by(3, f32::total_cmp).1;
+        let weight =
+            sustained * sustained / (sustained * sustained + broadband * broadband + 1e-12);
+        out[bin] = current[bin] * weight;
+    }
+    out
+}
+
 fn check_cancel(cancel: &AtomicBool) -> Result<()> {
     anyhow::ensure!(!cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
     Ok(())
@@ -169,8 +224,8 @@ fn check_cancel(cancel: &AtomicBool) -> Result<()> {
 fn note_dictionary() -> Vec<Vec<(usize, f32)>> {
     (0..NOTES)
         .map(|n| {
-            let midi = 36 + n as i32;
-            (1..=6)
+            let midi = MIN_MIDI + n as i32;
+            (1..=12)
                 .filter_map(|h| {
                     let bin = (midi as f32 + 12.0 * (h as f32).log2()).round() as i32 - MIN_MIDI;
                     (bin >= 0 && bin < BINS as i32)
@@ -199,33 +254,51 @@ fn classify(observed: &[f32; BINS], dictionary: &[Vec<(usize, f32)>], rms: f32) 
     }
     let max = coefficients.iter().copied().fold(0.0, f32::max);
     let mut chroma = [0.0f32; 12];
+    let mut bass = [0.0f32; 12];
     for (n, amplitude) in coefficients.iter().enumerate() {
-        if *amplitude > max * 0.06 {
-            chroma[n % 12] += amplitude;
+        if *amplitude > max * 0.02 {
+            chroma[n % 12] += amplitude.sqrt();
+            if n < 24 {
+                bass[n % 12] += amplitude;
+            }
         }
     }
     let norm = chroma.iter().map(|v| v * v).sum::<f32>().sqrt();
+    let bass_norm = bass.iter().map(|v| v * v).sum::<f32>().sqrt();
     let peak = chroma.iter().copied().fold(0.0, f32::max);
     let active = chroma.iter().filter(|v| **v > peak * 0.20).count();
     let mut scores = [0.0; STATES];
     let mut best = 0.0f32;
+    let mut best_harmonic = 0.0f32;
     for root in 0..12 {
         for minor in [false, true] {
             let third = if minor { 3 } else { 4 };
-            let score = if norm > 1e-9 {
+            let harmonic_score = if norm > 1e-9 {
                 (chroma[root] + chroma[(root + third) % 12] + chroma[(root + 7) % 12])
                     / (3f32.sqrt() * norm)
             } else {
                 0.0
             };
+            // Keep separate bass evidence: upper voices can resemble a related
+            // triad (e.g. Am over F). Inversions retain partial bass support.
+            let bass_score = if bass_norm > 1e-9 {
+                (bass[root] + 0.4 * bass[(root + third) % 12] + 0.4 * bass[(root + 7) % 12])
+                    / (1.32f32.sqrt() * bass_norm)
+            } else {
+                harmonic_score
+            };
+            let score = 0.8 * harmonic_score + 0.2 * bass_score;
             let state = root * 2 + usize::from(minor);
             scores[state] = score;
             best = best.max(score);
+            best_harmonic = best_harmonic.max(harmonic_score);
         }
     }
     let silent = rms < 0.001;
-    let valid = !silent && active >= 3 && best >= 0.78;
-    let mut emissions = [-6.0; STATES];
+    let valid = !silent && active >= 3 && best_harmonic >= 0.65;
+    // Brief weak frames may keep the surrounding chord. Actual silence remains
+    // strong evidence for N, and sustained ambiguity still wins over harmony.
+    let mut emissions = [if silent { -6.0 } else { -2.0 }; STATES];
     for s in 0..N {
         if valid {
             emissions[s] = (scores[s] - best) * 14.0;

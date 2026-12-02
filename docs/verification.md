@@ -2,6 +2,18 @@
 
 Primera implementación funcional de Tauri/Rust verificada en Windows x64. Se mantiene la detección musical como experimental y la validación nativa de Linux/macOS como pendiente.
 
+## Corrección armónica v2
+
+La grabación importada por Rodrigo sirve como regresión local parcial: intro F → Fm y primera vuelta C → Em → F → Fm. Se reprodujeron los fallos del motor v1 antes de modificarlo. La prueba sintética con arpegios, bajo grave y batería también falló antes de la corrección. Causa y cambios en [harmony-v2.md](harmony-v2.md).
+
+- `cargo test --workspace --locked --quiet`: **25 pruebas aprobadas**; la grabación privada y tres integraciones nativas se marcan optativas y se ejecutaron aparte.
+- `cargo test -p mis-acordes-core --test native_pipeline -- --ignored`: **3/3**.
+- `cargo test -p mis-acordes-core --test chords local_recording_keeps_intro_and_first_progression -- --ignored`: **1/1**, sobre WAV preparado desde la fuente descargada original. Comprueba orden de los seis acordes estables y cobertura armónica mínima en los primeros doce segundos.
+- `cargo build -p mis-acordes --release --locked --quiet`: aprobado. Paquete `release/win32-x64-harmony-v2/Mis Acordes.exe` con herramientas y modelo locales.
+- Verificación real de ese paquete: **18/18**. Incluye importar la fuente original en una biblioteca aislada, analizarla desde la interfaz, comprobar la progresión y buscar a 3500 ms para mostrar Fm. Las 17 comprobaciones existentes de audio, edición, exportación, formato, ASR y cancelación continúan pasando. Cero peticiones externas de interfaz y cero errores JavaScript.
+
+Evidencia: `docs/verification/harmony-v2-windows.json` y `docs/verification/harmony-v2-recording.json`. No se modificó la biblioteca real ni se cerró su ventana. La corrección se aplica a las canciones existentes al volver a analizar. Esta regresión parcial no certifica el resto de la canción, precisión general ni detección de pulsos/compás. La interfaz y la transcripción no cambiaron.
+
 ## Actualización de interfaz simple
 
 La corrección solicitada por Rodrigo elimina la presentación SaaS y prioriza una herramienta de escritorio: barra de acciones, lista de canciones, reproductor compacto y hoja de letra/acordes. Texto base de 16 px, controles de al menos 14 px y hoja monoespaciada de 20 px con ajuste entre 16 y 32 px. La secuencia es opcional; avisos y herramientas avanzadas usan detalles desplegables.

@@ -4,7 +4,7 @@ Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o 
 
 ## Usar la versión Windows preparada
 
-La interfaz simplificada está en `release/win32-x64-ui-simple/Mis Acordes.exe`. Cierra la versión anterior antes de abrirla: ambas usan la misma biblioteca. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+La versión actual está en `release/win32-x64-harmony-v2/Mis Acordes.exe`, con la interfaz simplificada y el detector armónico v2. Cierra la versión anterior antes de abrirla: ambas usan la misma biblioteca. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
 
 1. Elige un archivo o arrástralo a la ventana.
 2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
@@ -23,7 +23,7 @@ El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habi
 - Archivos de hasta 2 GiB y audio de hasta 60 minutos.
 - Detección automática de las 12 raíces en mayor/menor, más abstención; permite editar otras etiquetas.
 - Análisis por CPU. La GPU no es un requisito ni está habilitada en esta entrega.
-- El detector es experimental: pasó señales controladas, pero no dispone todavía de un corpus de canciones con acordes de referencia revisados por una persona. No se afirma una precisión porcentual en canciones reales.
+- El detector es experimental: pasó señales controladas y una regresión parcial sobre una grabación con armonía indicada por el usuario. Falta un corpus independiente de canciones anotadas; no se afirma una precisión porcentual en canciones reales. No estima automáticamente el compás. Detalles en [docs/harmony-v2.md](docs/harmony-v2.md).
 - Se probó el ejecutable en Windows. Hay código y matriz de compilación para Linux x64 y macOS Intel/Apple Silicon; esas compilaciones no se han ejecutado en este equipo Windows. Los paquetes Unix preparados desde FFmpeg del sistema pueden necesitar sus bibliotecas compartidas y no se consideran distribuciones autónomas certificadas.
 
 El empaquetador genera una carpeta portable en Windows, un archivo `tar.gz` en Linux y un `.app` dentro de un `tar.gz` en macOS. Los archivos tar conservan los permisos de ejecución en transferencias y en los artefactos de CI. El programa busca primero herramientas junto al ejecutable y después en los recursos del bundle; vuelve a localizar las rutas guardadas que dejaron de existir al mover el paquete.
@@ -51,7 +51,7 @@ cargo build -p mis-acordes --release --locked
 node scripts/package-portable.mjs
 ```
 
-Para conservar otra versión abierta, `node scripts/package-portable.mjs --variant ui-simple` crea una carpeta independiente. El paquete predeterminado continúa usando `release/win32-x64/` en Windows.
+Para conservar otra versión abierta, `node scripts/package-portable.mjs --variant harmony-v2` crea una carpeta independiente. El paquete predeterminado continúa usando `release/win32-x64/` en Windows.
 
 La compilación directa usa recursos empaquetados y no depende de Vite al ejecutar. `npm run desktop:build` usa el CLI Tauri. La configuración del instalador Windows utiliza el instalador **offline** de WebView2; la carpeta portable necesita que WebView2 ya esté instalado. El instalador completo y la firma pública no se han publicado.
 

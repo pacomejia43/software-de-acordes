@@ -423,6 +423,54 @@ try {
   check(
     "Native UI cancels a running Whisper process and preserves saved analysis",
   );
+  if (process.env.MIS_ACORDES_TEST_SONG) {
+    const recording = await invoke("import_file", {
+      path: process.env.MIS_ACORDES_TEST_SONG,
+    });
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page
+      .locator(".song-item")
+      .filter({ hasText: recording.title })
+      .click();
+    await page
+      .getByRole("checkbox", { name: "También transcribir la letra" })
+      .uncheck();
+    await page
+      .getByRole("button", { name: "Analizar canción", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Reproducir", exact: true })
+      .waitFor({ timeout: 60000 });
+    const analyzed = await invoke("get_song", { id: recording.id });
+    const stable = analyzed.chords
+      .filter(
+        (c) =>
+          c.start_ms < 12000 && c.label !== "N" && c.end_ms - c.start_ms >= 800,
+      )
+      .map((c) => c.label);
+    assert.deepEqual(stable, ["F", "Fm", "C", "Em", "F", "Fm"]);
+    const harmonicMs = analyzed.chords
+      .filter((c) => c.label !== "N" && c.start_ms < 12000)
+      .reduce((sum, c) => sum + Math.min(c.end_ms, 12000) - c.start_ms, 0);
+    assert(harmonicMs >= 10800);
+    assert.equal(await page.getByTestId("current-chord").innerText(), "F");
+    await page
+      .getByRole("slider", { name: "Posición de reproducción" })
+      .fill("3500");
+    assert.equal(await page.getByTestId("current-chord").innerText(), "Fm");
+    await page.screenshot({
+      path: path.join(output, "06-recording-intro.png"),
+    });
+    check(
+      "Local recording keeps F/Fm intro and C/Em/F/Fm progression in the native app",
+      {
+        engine: analyzed.analysis.chord_engine,
+        firstStableChords: stable,
+        harmonicMs,
+      },
+    );
+  }
   assert.equal(external.length, 0);
   assert.equal(errors.length, 0);
   check("Bundled UI has no external requests or page errors");
