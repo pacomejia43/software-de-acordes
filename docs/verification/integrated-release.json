@@ -2,16 +2,16 @@
   "date": "2026-12-02",
   "passed": true,
   "executable": "D:\\mis-acordes\\release\\win32-x64\\Mis Acordes.exe",
-  "sha256": "9AF4CFFBBABF0C08F79E040C0AC821D1761B759721C15B611717F30202DDD841",
-  "frontendTests": 60,
+  "sha256": "F9B4355B9DAC257774D47794A35053A6FE69E99F6D2E7EED34A5D3AB383A1C59",
+  "frontendTests": 64,
   "rustTests": 45,
   "packagingTests": 5,
   "separatorPythonTests": 9,
   "separatorRuntimeTests": 3,
-  "nativeChecks": 35,
-  "chordBankChecks": 8,
-  "nativeEvidence": "docs/verification/delete-song-windows.json",
-  "chordBankEvidence": "docs/verification/delete-song-bank-windows.json",
+  "nativeChecks": 37,
+  "chordBankChecks": 11,
+  "nativeEvidence": "docs/verification/chord-hover-windows.json",
+  "chordBankEvidence": "docs/verification/chord-hover-bank-windows.json",
   "comparisonEvidence": "docs/verification/local-separation-comparison.json",
   "accuracyImprovementDemonstrated": false,
   "separationDefaultEnabled": false,
@@ -28,6 +28,7 @@
     "clean-chord-reading",
     "current-chord-follow",
     "chord-changes-only",
-    "delete-library-song"
+    "delete-library-song",
+    "hover-guitar-diagrams"
   ]
 }

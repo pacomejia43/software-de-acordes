@@ -1,0 +1,11 @@
+# Diagrama al pasar sobre un acorde
+
+Los acordes de la hoja, los pasajes instrumentales, el acorde actual del reproductor y la secuencia permiten consultar su diagrama al pasar el cursor. Se reutilizan las digitaciones y el SVG del banco local, con la primera posición de guitarra. Un símbolo no admitido indica «Sin diagrama para este acorde».
+
+Hay una sola vista flotante en la canción abierta, fuera del contenedor que recorta la hoja. Se abre con un breve retardo al pasar el cursor o inmediatamente al enfocar mediante teclado. Se mantiene al mover el cursor hacia el diagrama, se cierra al salir o pulsar Escape, y no toma el foco. El clic conserva la acción existente de saltar en el audio o abrir el banco desde el acorde actual.
+
+La posición elige arriba o abajo y respeta los bordes de la ventana. Se actualiza al desplazar o redimensionar; si el acorde queda fuera de su contenedor, la vista se cierra. Se retira al abrir el editor o cambiar la canción. No añade etiquetas repetidas ni cambia letra, detección, exportación o datos guardados. Todo funciona localmente.
+
+Verificado en la release Windows el 2 de diciembre de 2026: 64 pruebas frontend, 45 Rust, cinco de empaquetado, 37 comprobaciones nativas y once del banco de acordes. La prueba de la aplicación comprueba los trastes de Fm, la posición de la letra y el reloj sin cambios al pasar el cursor, permanencia al entrar en la tarjeta, salida por scroll y límites de la ventana en una frase larga. El recorrido del banco comprueba teclado, descripción accesible, Escape, bemoles, C/E sin digitación inventada, cambio del diagrama al cambiar el acorde del reproductor, secuencia, instrumentales, clic y retirada al editar o salir. Se revisaron las capturas `17-hover-fm.png` y `18-hover-long-row.png`.
+
+Evidencia: [aplicación](verification/chord-hover-windows.json), [banco](verification/chord-hover-bank-windows.json) e [identidad de la release integrada](verification/integrated-release.json). Las bibliotecas de prueba están aisladas; no se editaron canciones del usuario. La regresión de armonía usa la copia privada estable `.local/samples/referencia-armonica.audio`, comprobada contra una copia diagnóstica anterior. Linux y macOS no se ejecutaron en este equipo.

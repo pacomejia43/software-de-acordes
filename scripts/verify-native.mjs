@@ -585,6 +585,45 @@ try {
       rawIntervals: document.edits.chords.length,
     },
   );
+  const hoverFm = page.getByRole("button", {
+    name: "Acorde Fm sobre el",
+    exact: true,
+  });
+  const hoverTime = await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .inputValue();
+  const hoverAnchor = await hoverFm.boundingBox();
+  await hoverFm.hover();
+  const fmPreview = page.getByRole("tooltip", {
+    name: "Cómo tocar Fm",
+    exact: true,
+  });
+  await fmPreview.waitFor();
+  assert.deepEqual(
+    await fmPreview
+      .locator("circle[data-fret]")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => Number(n.getAttribute("data-fret"))),
+      ),
+    [1, 3, 3, 1, 1, 1],
+  );
+  assert.equal(
+    await page
+      .getByRole("slider", { name: "Posición de reproducción" })
+      .inputValue(),
+    hoverTime,
+  );
+  assert.deepEqual(await hoverFm.boundingBox(), hoverAnchor);
+  await fmPreview.hover();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert(await fmPreview.isVisible());
+  assert(await fmPreview.evaluate((e) => !e.closest(".chord-sheet")));
+  await page.screenshot({ path: path.join(output, "17-hover-fm.png") });
+  await page.mouse.move(1, 1);
+  await fmPreview.waitFor({ state: "hidden" });
+  check(
+    "Hovering a lyric chord reveals its local guitar diagram without moving the lyric or seeking; the pointer can enter the card",
+  );
   const followLabels = ["C", "G", "Am", "F"];
   const followLyrics = Array.from({ length: 20 }, (_, i) => ({
     start_ms: i * 500,
@@ -759,6 +798,32 @@ try {
   await page.screenshot({
     path: path.join(output, "13-follow-horizontal.png"),
   });
+  await page
+    .getByRole("button", { name: "Acorde G sobre palabra36", exact: true })
+    .hover();
+  const edgePreview = page.getByRole("tooltip", {
+    name: "Cómo tocar G",
+    exact: true,
+  });
+  await edgePreview.waitFor();
+  const previewBounds = await edgePreview.boundingBox();
+  assert(
+    previewBounds.x >= 7 &&
+      previewBounds.y >= 7 &&
+      previewBounds.x + previewBounds.width <= 1017 &&
+      previewBounds.y + previewBounds.height <= 761,
+  );
+  await page.screenshot({ path: path.join(output, "18-hover-long-row.png") });
+  await page.getByTestId("chord-sheet").evaluate((root) => {
+    root.scrollLeft = 0;
+  });
+  await edgePreview.waitFor({ state: "hidden" });
+  check(
+    "A diagram stays within a compact window outside the scrolling sheet and closes when its chord scrolls out of view",
+  );
+  await page.getByTestId("chord-sheet").evaluate((root, left) => {
+    root.scrollLeft = left;
+  }, horizontalFollow.left);
   await page
     .getByRole("slider", { name: "Posición de reproducción" })
     .fill("2200");

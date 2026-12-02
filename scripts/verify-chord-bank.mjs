@@ -268,6 +268,135 @@ try {
     "1024×768: letra visible, fila plegable y diálogo dentro de la ventana",
     geometry,
   );
+  await page.keyboard.press("Escape");
+  const hoverBefore = await invoke("get_song", { id: song.id });
+  const fmNote = page.locator('.chord-sheet button[data-chord="Fm"]');
+  await fmNote.focus();
+  const preview = page.getByRole("tooltip");
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar Fm", exact: true })
+    .waitFor();
+  assert.equal(
+    await fmNote.getAttribute("aria-describedby"),
+    await preview.getAttribute("id"),
+  );
+  assert(await fmNote.evaluate((e) => e === document.activeElement));
+  await page.keyboard.press("Escape");
+  await preview.waitFor({ state: "hidden" });
+  assert(await fmNote.evaluate((e) => e === document.activeElement));
+  assert.equal(await fmNote.getAttribute("aria-describedby"), null);
+  await openBank.focus();
+  await page.locator('.chord-sheet button[data-chord="C/E"]').hover();
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar C/E", exact: true })
+    .waitFor();
+  assert.equal(await preview.locator("svg").count(), 0);
+  assert(
+    await preview
+      .getByText("Sin diagrama para este acorde", { exact: true })
+      .isVisible(),
+  );
+  await page.locator('.chord-sheet button[data-chord="Bb"]').hover();
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar Bb", exact: true })
+    .waitFor();
+  assert(
+    await preview.getByText("Si bemol mayor", { exact: true }).isVisible(),
+  );
+  assert.equal(await preview.count(), 1);
+  await page.mouse.move(1, 1);
+  await preview.waitFor({ state: "hidden" });
+  check(
+    "Diagramas con teclado y Escape conservan el foco; cambios de hover y bemoles funcionan sin inventar digitación para C/E",
+  );
+
+  const current = page.getByRole("button", {
+    name: "Ver diagrama del acorde actual",
+    exact: true,
+  });
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("1500");
+  await current.hover();
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar Fm", exact: true })
+    .waitFor();
+  await page
+    .getByRole("slider", { name: "Posición de reproducción" })
+    .fill("2700");
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar C", exact: true })
+    .waitFor();
+  assert(await preview.getByText("Do mayor", { exact: true }).isVisible());
+  await current.click();
+  await dialog
+    .getByRole("heading", { name: "Do mayor", exact: true })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await openBank.focus();
+  await preview.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  await page
+    .locator(".sequence-row")
+    .filter({ has: page.locator("strong", { hasText: /^Fm$/ }) })
+    .hover();
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar Fm", exact: true })
+    .waitFor();
+  await page.screenshot({ path: path.join(output, "06-hover-sequence.png") });
+  await page.mouse.move(1, 1);
+  await preview.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  assert.deepEqual(
+    (await invoke("get_song", { id: song.id })).edits,
+    hoverBefore.edits,
+  );
+  check(
+    "El diagrama del reproductor cambia con el acorde, su clic abre el banco y la secuencia también tiene hover sin modificar datos",
+  );
+
+  const instrumentalDocument = await invoke("get_song", { id: song.id });
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: instrumentalDocument.revision,
+    edits: { lyrics: [], chords: instrumentalDocument.edits.chords },
+  });
+  await page.reload();
+  await page
+    .getByRole("button", { name: /Banco de prueba/ })
+    .first()
+    .click();
+  const instrumentalFm = page.locator(
+    '.sheet-instrumental button[data-chord="Fm"]',
+  );
+  await instrumentalFm.hover();
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar Fm", exact: true })
+    .waitFor();
+  await instrumentalFm.click();
+  assert.equal(
+    await page
+      .getByRole("slider", { name: "Posición de reproducción" })
+      .inputValue(),
+    "1200",
+  );
+  await page
+    .getByRole("button", { name: "Editar resultado", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
+  await preview.waitFor({ state: "hidden" });
+  await page
+    .getByRole("button", { name: "Acompañamiento", exact: true })
+    .click();
+  await instrumentalFm.hover();
+  await page
+    .getByRole("tooltip", { name: "Cómo tocar Fm", exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "Mis Acordes", exact: true }).click();
+  await preview.waitFor({ state: "hidden" });
+  check(
+    "Los instrumentales muestran diagrama y mantienen el salto al audio; editar o salir de la canción retira la vista flotante",
+  );
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   check("Sin errores JavaScript ni solicitudes externas");

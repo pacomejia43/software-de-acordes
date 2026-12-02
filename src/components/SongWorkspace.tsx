@@ -31,6 +31,7 @@ import { SongEditor } from "./SongEditor";
 import { ChordSheet } from "./ChordSheet";
 import { SongChordDiagrams } from "./SongChordDiagrams";
 import { DeleteSongDialog } from "./DeleteSongDialog";
+import { useChordPreview } from "./useChordPreview";
 
 interface Props {
   song: SongDocument;
@@ -78,6 +79,12 @@ export function SongWorkspace({
   const [textSize, setTextSize] = useState(20);
   const [following, setFollowing] = useState(true);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const {
+    bindings: previewBindings,
+    preview,
+    dismiss: dismissPreview,
+  } = useChordPreview();
+  useEffect(dismissPreview, [dismissPreview, editing, song.id, song.revision]);
   const audio = useRef<HTMLAudioElement>(null);
   const activeJob = job?.song_id === song.id ? job : null;
   const busy = !!activeJob;
@@ -223,7 +230,7 @@ export function SongWorkspace({
     }
   };
   return (
-    <div className="song-workspace">
+    <div className="song-workspace" {...previewBindings}>
       <div className="song-heading">
         <button
           className="icon-button"
@@ -364,6 +371,9 @@ export function SongWorkspace({
             <button
               className="current-chord"
               aria-label="Ver diagrama del acorde actual"
+              data-chord={
+                activeChord?.label !== "N" ? activeChord?.label : undefined
+              }
               disabled={!activeChord || activeChord.label === "N"}
               onClick={() => onOpenChords(activeChord?.label)}
             >
@@ -627,6 +637,7 @@ export function SongWorkspace({
                         <button
                           key={i}
                           className={`sequence-row ${c === activeCue ? "active" : ""}`}
+                          data-chord={c.label !== "N" ? c.label : undefined}
                           onClick={() => seek(c.start_ms)}
                         >
                           <strong>{c.label === "N" ? "—" : c.label}</strong>
@@ -644,6 +655,7 @@ export function SongWorkspace({
           )}
         </>
       )}
+      {preview}
       {deleteOpen && (
         <DeleteSongDialog
           title={song.title}
