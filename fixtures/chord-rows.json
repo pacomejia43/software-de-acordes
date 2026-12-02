@@ -1,0 +1,101 @@
+{
+  "lyrics": [
+    {
+      "start_ms": 0,
+      "end_ms": 4000,
+      "text": "Hoy canto y sigo",
+      "words": [
+        {
+          "text": "Hoy",
+          "start_ms": 0,
+          "end_ms": 1000,
+          "start_char": 0,
+          "end_char": 3
+        },
+        {
+          "text": "canto",
+          "start_ms": 1000,
+          "end_ms": 2000,
+          "start_char": 4,
+          "end_char": 9
+        },
+        {
+          "text": "y",
+          "start_ms": 2000,
+          "end_ms": 3000,
+          "start_char": 10,
+          "end_char": 11
+        },
+        {
+          "text": "sigo",
+          "start_ms": 3000,
+          "end_ms": 4000,
+          "start_char": 12,
+          "end_char": 16
+        }
+      ]
+    },
+    {
+      "start_ms": 4000,
+      "end_ms": 8000,
+      "text": "con mi guitarra",
+      "words": [
+        {
+          "text": "con",
+          "start_ms": 4000,
+          "end_ms": 5000,
+          "start_char": 0,
+          "end_char": 3
+        },
+        {
+          "text": "mi",
+          "start_ms": 5000,
+          "end_ms": 6000,
+          "start_char": 4,
+          "end_char": 6
+        },
+        {
+          "text": "guitarra",
+          "start_ms": 6000,
+          "end_ms": 8000,
+          "start_char": 7,
+          "end_char": 15
+        }
+      ]
+    }
+  ],
+  "chords": [
+    {
+      "start_ms": 0,
+      "end_ms": 2000,
+      "label": "C",
+      "root": 0,
+      "quality": "major",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 2000,
+      "end_ms": 5000,
+      "label": "Em",
+      "root": 4,
+      "quality": "minor",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 5000,
+      "end_ms": 8000,
+      "label": "F",
+      "root": 5,
+      "quality": "major",
+      "score": 1,
+      "evidence_kind": "manual",
+      "engine_version": "fixture"
+    }
+  ],
+  "expected_rows": ["Hoy canto", "y sigo con", "mi guitarra"],
+  "expected_text": "C\nHoy canto\n\nEm\ny  sigo con\n\nF\nmi guitarra\n\n"
+}

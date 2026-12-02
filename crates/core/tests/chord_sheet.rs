@@ -4,7 +4,7 @@ use mis_acordes_core::{
     store::{export_text, Store},
 };
 #[test]
-fn renders_chords_above_their_anchored_words_and_preserves_blank_lines() {
+fn renders_chord_rows_above_their_anchored_words_and_preserves_blank_lines() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
     let mut song = store.create_song("Guía", "local").unwrap();
@@ -19,13 +19,27 @@ fn renders_chords_above_their_anchored_words_and_preserves_blank_lines() {
         {"start_ms":4500,"end_ms":8000,"label":"Gm","root":null,"quality":null,"score":1.0,"evidence_kind":"manual","engine_version":"test","lyric_anchor":{"lyric_index":0,"char_index":13}}
     ])).unwrap();
     let text = export_text(&song);
-    let lines: Vec<&str> = text.lines().collect();
-    let lyric_line = lines
-        .iter()
-        .position(|l| *l == "Yo no sé que sucedió,")
-        .unwrap();
-    assert_eq!(lines[lyric_line - 1].trim_end(), "Bb    F      Gm");
+    assert!(
+        text.contains("Bb\nYo no\n\nF\nsé que\n\nGm\nsucedió,\n"),
+        "{text}"
+    );
     assert!(text.contains("\n\nCORO\n"));
+}
+
+#[test]
+fn exported_rows_match_the_ui_across_whisper_phrase_boundaries() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/chord-rows.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let mut song = store.create_song("Guía", "local").unwrap();
+    song.duration_ms = 8000;
+    song.lyrics = serde_json::from_value(fixture["lyrics"].clone()).unwrap();
+    song.chords = serde_json::from_value(fixture["chords"].clone()).unwrap();
+    assert_eq!(
+        mis_acordes_core::sheet::render(&song),
+        fixture["expected_text"].as_str().unwrap()
+    );
 }
 #[test]
 fn reads_word_timing_from_whisper_full_json() {

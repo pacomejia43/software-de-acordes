@@ -4,17 +4,19 @@ Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o 
 
 ## Usar la versión Windows preparada
 
-La versión actual está en `release/win32-x64-harmony-v2/Mis Acordes.exe`, con la interfaz simplificada y el detector armónico v2. Cierra la versión anterior antes de abrirla: ambas usan la misma biblioteca. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+La versión actual está en `release/win32-x64-chord-rows/Mis Acordes.exe`, con letra agrupada por tramos de acordes, la interfaz simplificada y el detector armónico v2. Cierra la versión anterior antes de abrirla: ambas usan la misma biblioteca. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
 
 1. Elige un archivo o arrástralo a la ventana.
 2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
-3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada.
+3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada. Cada tramo de acorde ocupa un renglón: reúne sus palabras aunque Whisper las haya separado en frases distintas.
 4. En **Editar**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
 5. Exporta una guía TXT con acordes sobre letra o un JSON completo. El historial permite recuperar revisiones.
 
 La ventana tiene una barra de herramientas y la lista de canciones a la izquierda. La hoja usa texto de 20 px, ajustable con **− / +** entre 16 y 32 px; **Secuencia** muestra u oculta la lista de cambios de acorde. Los detalles técnicos de los ajustes y avisos se despliegan cuando se necesitan.
 
-Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Los saltos de línea, líneas vacías y rótulos como `CORO` se conservan. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
+Los renglones con acorde permanecen juntos al reducir la ventana; los largos permiten desplazamiento horizontal dentro de la hoja. El TXT conserva la misma agrupación. Este acomodo se aplica al abrir las canciones existentes, sin analizarlas otra vez ni modificar su letra guardada. Agrupa intervalos de acordes: todavía no estima límites de compás cuando un mismo acorde dura varios compases.
+
+Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Las líneas vacías y los rótulos como `CORO` se conservan; los saltos simples se reorganizan según el acorde. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
 
 El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
 
@@ -51,7 +53,7 @@ cargo build -p mis-acordes --release --locked
 node scripts/package-portable.mjs
 ```
 
-Para conservar otra versión abierta, `node scripts/package-portable.mjs --variant harmony-v2` crea una carpeta independiente. El paquete predeterminado continúa usando `release/win32-x64/` en Windows.
+Para conservar otra versión abierta, `node scripts/package-portable.mjs --variant chord-rows` crea una carpeta independiente. El paquete predeterminado continúa usando `release/win32-x64/` en Windows.
 
 La compilación directa usa recursos empaquetados y no depende de Vite al ejecutar. `npm run desktop:build` usa el CLI Tauri. La configuración del instalador Windows utiliza el instalador **offline** de WebView2; la carpeta portable necesita que WebView2 ya esté instalado. El instalador completo y la firma pública no se han publicado.
 

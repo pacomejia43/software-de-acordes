@@ -715,6 +715,11 @@ button svg {
   row-gap: 20px;
   margin-bottom: 28px;
 }
+.sheet-chord-row {
+  flex-wrap: nowrap;
+  width: max-content;
+  min-width: 100%;
+}
 .chord-word {
   display: inline-grid;
   grid-template-rows: 1.4em auto;

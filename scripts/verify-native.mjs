@@ -294,6 +294,19 @@ try {
     "Reference format: blue chords exactly above monospace words",
     alignment,
   );
+  const readingRows = await page
+    .locator(".sheet-line[data-chord-row]")
+    .evaluateAll((rows) =>
+      rows
+        .slice(0, 3)
+        .map((row) =>
+          [...row.querySelectorAll(".sheet-word-text")]
+            .map((w) => w.textContent)
+            .join(" "),
+        ),
+    );
+  assert.deepEqual(readingRows, ["Yo no", "sé que", "sucedió,"]);
+  check("Lyrics start a new reading row at each chord boundary", readingRows);
   const sheetSize = () =>
     page
       .getByTestId("chord-sheet")
@@ -364,8 +377,64 @@ try {
     format: "txt",
     destination: sheetExport,
   });
-  assert((await fs.readFile(sheetExport, "utf8")).includes("Bb F"));
+  assert(
+    (await fs.readFile(sheetExport, "utf8")).includes(
+      "Bb\nYo\n\nF\nno sé que\n\nGm\nsucedió,",
+    ),
+  );
   check("Manual word position persists and exports above lyrics");
+  const savedGuide = document.edits;
+  const longText = Array.from({ length: 35 }, (_, i) => `palabra${i + 1}`).join(
+    " ",
+  );
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: {
+      lyrics: [{ start_ms: 0, end_ms: 12000, text: longText, words: [] }],
+      chords: [{ ...guideChords[0], label: "C", start_ms: 0, end_ms: 12000 }],
+    },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const rowGeometry = await page.evaluate(() => {
+    const row = document.querySelector(".sheet-line[data-chord-row]");
+    const tops = [...row.querySelectorAll(".sheet-word-text")].map(
+      (w) => w.getBoundingClientRect().top,
+    );
+    const sheet = document.querySelector(".chord-sheet");
+    return {
+      rows: document.querySelectorAll(".sheet-line[data-chord-row]").length,
+      words: tops.length,
+      spread: Math.max(...tops) - Math.min(...tops),
+      sheetWidth: sheet.clientWidth,
+      sheetScroll: sheet.scrollWidth,
+      viewport: innerWidth,
+      pageWidth: document.documentElement.scrollWidth,
+    };
+  });
+  assert.equal(rowGeometry.rows, 1);
+  assert.equal(rowGeometry.words, 35);
+  assert(rowGeometry.spread < 1);
+  assert(rowGeometry.sheetScroll > rowGeometry.sheetWidth);
+  assert(rowGeometry.pageWidth <= rowGeometry.viewport + 1);
+  await page.screenshot({ path: path.join(output, "07-long-reading-row.png") });
+  check(
+    "A long chord row stays together and scrolls inside the sheet at 1024 × 768",
+    rowGeometry,
+  );
+  document = await invoke("get_song", { id: song.id });
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: savedGuide,
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
   bootstrap = await invoke("get_bootstrap");
   await invoke("save_settings", {
     settings: {

@@ -2,6 +2,18 @@
 
 Primera implementación funcional de Tauri/Rust verificada en Windows x64. Se mantiene la detección musical como experimental y la validación nativa de Linux/macOS como pendiente.
 
+## Renglones según los tramos de acordes
+
+La hoja ahora agrupa las palabras de un intervalo de acorde en un renglón. Divide frases de Whisper que contienen varios cambios y une frases consecutivas cuando siguen bajo el mismo acorde. La agrupación usa tiempos por palabra y anclajes manuales; los tiempos ausentes se aproximan dentro del segmento. Respeta fin de intervalo, estrofas/rótulos, repeticiones separadas y cambios dentro de una misma palabra sin duplicarla. El TXT comparte un caso de referencia con la UI (`fixtures/chord-rows.json`). No modifica los datos guardados ni requiere reanálisis.
+
+- Se observaron fallos antes de implementar los cortes y las uniones, tanto en TypeScript como en Rust. La regresión de seguimiento también falló antes de adaptar la fila activa.
+- `npm test`: **15/15**. Incluye cortes/uniones, fin de acorde con hueco, anclajes manuales con/sin tiempos, repeticiones, varios cambios dentro de una palabra y seguimiento entre frases.
+- `cargo test --workspace --locked --quiet`: **26 pruebas aprobadas**. La regresión privada de armonía y tres integraciones siguen optativas; la comprobación nativa de esta entrega volvió a ejecutar el recorrido real con FFmpeg y la grabación local.
+- `npm run build` y `cargo build -p mis-acordes --release --locked --quiet`: aprobados; formato TypeScript/CSS/Rust comprobado.
+- `release/win32-x64-chord-rows/Mis Acordes.exe`: **20/20 comprobaciones nativas**. Verifica filas separadas al cambiar de acorde, recolocación manual persistida con TXT actualizado y una fila de 35 palabras en ventana 1024 × 768: todas mantienen la misma altura y el desplazamiento horizontal queda dentro de la hoja. Continúan pasando reproducción, zoom, edición, exportación, transcripción/cancelación, regresión armónica de la grabación y ausencia de peticiones externas/errores JavaScript.
+
+Evidencia en `docs/verification/chord-rows-windows.json`; capturas del formato y la fila larga revisadas. Se conservó abierta la versión del usuario. La agrupación representa intervalos armónicos: no añade un estimador de tempo/pulsos o de compases cuando el mismo acorde dura varios.
+
 ## Corrección armónica v2
 
 La grabación importada por Rodrigo sirve como regresión local parcial: intro F → Fm y primera vuelta C → Em → F → Fm. Se reprodujeron los fallos del motor v1 antes de modificarlo. La prueba sintética con arpegios, bajo grave y batería también falló antes de la corrección. Causa y cambios en [harmony-v2.md](harmony-v2.md).
