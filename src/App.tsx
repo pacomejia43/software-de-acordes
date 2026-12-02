@@ -2,23 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  ArrowDownToLine,
-  ArrowLeft,
-  ArrowUpRight,
   Check,
-  ChevronRight,
-  Disc3,
-  FileAudio2,
   FolderOpen,
-  Headphones,
-  Library,
   Link2,
   LoaderCircle,
   Music2,
-  Plus,
   Search,
   Settings2,
-  ShieldCheck,
   UploadCloud,
   WifiOff,
   X,
@@ -26,7 +16,6 @@ import {
 import { api, isTauri } from "./lib/ipc";
 import { clock, isFinished } from "./lib/timeline";
 import type { Bootstrap, Progress, SongDocument } from "./lib/types";
-import { Brand } from "./components/Brand";
 import { SongWorkspace } from "./components/SongWorkspace";
 import { SettingsDialog } from "./components/SettingsDialog";
 
@@ -84,10 +73,10 @@ export default function App() {
             p.stage === "failed"
               ? p.message
               : p.stage === "cancelled"
-                ? "Análisis cancelado. Tus resultados anteriores están guardados."
+                ? "Análisis cancelado."
                 : p.stage === "completed_with_warnings"
-                  ? "Resultado guardado. Hay detalles para revisar."
-                  : "Tu canción está lista para tocar.",
+                  ? "Análisis guardado con avisos."
+                  : "Análisis terminado.",
             p.stage === "failed",
           );
           void refresh().catch((e) => notify(String(e), true));
@@ -163,7 +152,7 @@ export default function App() {
         await refresh();
         dirty.current = false;
         setSelected(song.id);
-        notify("Archivo importado. Ya puedes analizar la canción.");
+        notify("Archivo importado.");
       } catch (e) {
         notify(String(e), true);
       } finally {
@@ -243,376 +232,199 @@ export default function App() {
     ) ?? [];
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <Brand />
-        <div className="side-eyebrow">TU ESPACIO</div>
+      <header className="app-toolbar">
         <button
-          className={`nav-item ${!selected ? "active" : ""}`}
+          className="app-title"
           onClick={() => navigate(null)}
+          title="Mis Acordes"
         >
-          <Library size={19} />
-          <span>Biblioteca</span>
-          <span className="count">{data?.songs.length ?? 0}</span>
+          <img src="/app-mark.svg" alt="" />
+          <span>Mis Acordes</span>
         </button>
-        <button
-          className="nav-item"
-          onClick={() => void importPath()}
-          disabled={busy}
-        >
-          <Plus size={19} />
-          <span>Añadir canción</span>
-        </button>
-        {!!data?.songs.length && (
-          <>
-            <div className="side-eyebrow recent-title">RECIENTES</div>
-            <div className="recent-list">
-              {data.songs.slice(0, 6).map((s) => (
-                <button
-                  key={s.id}
-                  title={s.title}
-                  className={`recent-song ${selected === s.id ? "selected" : ""}`}
-                  onClick={() => navigate(s.id)}
-                >
-                  <Music2 size={15} />
-                  <span>{s.title}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <div className="sidebar-bottom">
-          {job && (
-            <div className="side-job">
-              <div>
-                <LoaderCircle size={15} className="spin" />
-                <span>Análisis en curso</span>
-              </div>
-              <strong>
-                {data?.songs.find((s) => s.id === job.song_id)?.title ??
-                  "Tu canción"}
-              </strong>
-              <div className="progress-track">
-                <i style={{ width: `${job.fraction * 100}%` }} />
-              </div>
-              <button
-                onClick={() => {
-                  void api
-                    .cancel(job.job_id)
-                    .catch((e) => notify(String(e), true));
-                }}
-              >
-                Cancelar análisis
-              </button>
-            </div>
-          )}
-          <div className="local-card">
-            <span className="local-icon">
-              <ShieldCheck size={19} />
-            </span>
-            <strong>La música se queda contigo.</strong>
-            <p>Tus archivos y tus resultados permanecen en este equipo.</p>
-            <span className="local-caption">
-              <span className="status-dot" /> Procesamiento local
-            </span>
-          </div>
+        <div className="toolbar-actions">
           <button
-            className="nav-item settings-nav"
-            onClick={() => setSettingsOpen(true)}
+            className="button"
+            onClick={() => void importPath()}
+            disabled={busy}
           >
-            <Settings2 size={18} />
-            <span>Ajustes</span>
-            <small>v0.1</small>
+            <FolderOpen size={19} />
+            {busy ? "Importando…" : "Abrir archivo"}
+          </button>
+          <button
+            className="button"
+            onClick={() => setYoutubeOpen(true)}
+            disabled={busy}
+          >
+            <Link2 size={18} /> YouTube
           </button>
         </div>
+        <div className="toolbar-spacer" />
+        <button
+          className="offline-toggle"
+          aria-pressed={data?.settings.offline ?? true}
+          onClick={() => void toggleOffline()}
+          title="Permitir o desactivar descargas de YouTube"
+        >
+          <WifiOff size={17} />
+          {data?.settings.offline ? "Sin conexión" : "YouTube activado"}
+        </button>
+        <button
+          className="button"
+          aria-label="Abrir ajustes"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings2 size={18} /> Ajustes
+        </button>
+      </header>
+      <aside className="sidebar" aria-label="Canciones">
+        <div className="side-heading">
+          <strong>Canciones</strong>
+          {!!data?.songs.length && <span>{data.songs.length}</span>}
+        </div>
+        {!!data?.songs.length && (
+          <label className="search-field">
+            <Search size={17} />
+            <input
+              placeholder="Buscar"
+              aria-label="Buscar canción"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                aria-label="Limpiar búsqueda"
+                onClick={() => setQuery("")}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </label>
+        )}
+        <div className="song-list">
+          {visible.map((s) => (
+            <button
+              key={s.id}
+              className={`song-item ${selected === s.id ? "selected" : ""}`}
+              title={s.title}
+              onClick={() => navigate(s.id)}
+            >
+              <Music2 size={18} />
+              <span>
+                <strong>{s.title}</strong>
+                <small>
+                  {s.duration_ms ? clock(s.duration_ms) : "Sin analizar"}
+                  {s.warnings.length ? " · Con avisos" : ""}
+                </small>
+              </span>
+            </button>
+          ))}
+          {!visible.length && (
+            <p className="sidebar-empty">
+              {query ? "Sin resultados" : "No hay canciones"}
+            </p>
+          )}
+        </div>
+        {job && (
+          <div className="side-job">
+            <div>
+              <LoaderCircle size={17} className="spin" />
+              <strong>Analizando {Math.round(job.fraction * 100)}%</strong>
+            </div>
+            <p>
+              {data?.songs.find((s) => s.id === job.song_id)?.title ??
+                "Canción"}
+            </p>
+            <div className="progress-track">
+              <i style={{ width: `${job.fraction * 100}%` }} />
+            </div>
+            <button
+              className="button small"
+              onClick={() => {
+                void api
+                  .cancel(job.job_id)
+                  .catch((e) => notify(String(e), true));
+              }}
+            >
+              Cancelar análisis
+            </button>
+          </div>
+        )}
       </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <button onClick={() => navigate(null)}>Biblioteca</button>
-            {song && (
+      <main className="main-content">
+        {startupError && (
+          <div className="notice error-notice">
+            <strong>No se pudo abrir la biblioteca.</strong>
+            <p>
+              {isTauri() ? startupError : "Inicia la aplicación de escritorio."}
+            </p>
+            <button
+              className="button"
+              onClick={() =>
+                void refresh().catch((e) => setStartupError(String(e)))
+              }
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+        {!data && !startupError ? (
+          <div className="empty-workspace">
+            <LoaderCircle className="spin" />
+            <p>Abriendo biblioteca…</p>
+          </div>
+        ) : song ? (
+          <SongWorkspace
+            key={song.id}
+            song={song}
+            job={job}
+            modelReady={data?.diagnostics.model.available ?? false}
+            onAnalyze={(withLyrics) => startAnalysis(song, withLyrics)}
+            onSaved={(saved) =>
+              setData((current) =>
+                current
+                  ? {
+                      ...current,
+                      songs: current.songs.map((s) =>
+                        s.id === saved.id ? saved : s,
+                      ),
+                    }
+                  : current,
+              )
+            }
+            onDirty={(value) => {
+              dirty.current = value;
+            }}
+            notify={notify}
+            onSettings={() => setSettingsOpen(true)}
+            onBack={() => navigate(null)}
+          />
+        ) : (
+          <div className="empty-workspace">
+            <Music2 size={40} strokeWidth={1.2} />
+            <h1>
+              {data?.songs.length
+                ? "Selecciona una canción"
+                : "Abre una canción"}
+            </h1>
+            {!data?.songs.length && (
               <>
-                <ChevronRight size={14} />
-                <span>{song.title}</span>
+                <p>Arrastra un archivo de audio o video aquí.</p>
+                <button
+                  className="button primary"
+                  onClick={() => void importPath()}
+                  disabled={busy}
+                >
+                  <FolderOpen size={19} /> Abrir archivo
+                </button>
               </>
             )}
           </div>
-          <div className="topbar-actions">
-            <button
-              className={`connection-badge ${data?.settings.offline ? "offline" : ""}`}
-              onClick={() => void toggleOffline()}
-              title="Cambiar disponibilidad de descargas de YouTube"
-            >
-              {data?.settings.offline ? (
-                <WifiOff size={14} />
-              ) : (
-                <ArrowDownToLine size={14} />
-              )}
-              <span>
-                {data?.settings.offline
-                  ? "Sin conexión"
-                  : "Descargas habilitadas"}
-              </span>
-              <span className="status-dot" />
-            </button>
-            <button
-              className="icon-button"
-              aria-label="Abrir ajustes"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings2 size={19} />
-            </button>
-          </div>
-        </header>
-        <main className="main-content">
-          {startupError && (
-            <div className="notice error-notice">
-              <strong>No se pudo abrir la biblioteca.</strong>
-              <p>
-                {isTauri()
-                  ? startupError
-                  : "Esta vista necesita la aplicación Tauri para acceder a los archivos y ejecutar el análisis local. Inicia la aplicación de escritorio."}
-              </p>
-              <button
-                className="button small"
-                onClick={() =>
-                  void refresh().catch((e) => setStartupError(String(e)))
-                }
-              >
-                Reintentar
-              </button>
-            </div>
-          )}
-          {!data && !startupError ? (
-            <div className="loading-view">
-              <LoaderCircle className="spin" />
-              <p>Abriendo tu biblioteca local…</p>
-            </div>
-          ) : song ? (
-            <SongWorkspace
-              key={song.id}
-              song={song}
-              job={job}
-              modelReady={data?.diagnostics.model.available ?? false}
-              onAnalyze={(withLyrics) => startAnalysis(song, withLyrics)}
-              onSaved={(saved) =>
-                setData((current) =>
-                  current
-                    ? {
-                        ...current,
-                        songs: current.songs.map((s) =>
-                          s.id === saved.id ? saved : s,
-                        ),
-                      }
-                    : current,
-                )
-              }
-              onDirty={(value) => {
-                dirty.current = value;
-              }}
-              notify={notify}
-              onSettings={() => setSettingsOpen(true)}
-              onBack={() => navigate(null)}
-            />
-          ) : (
-            <>
-              <section className="library-hero">
-                <div>
-                  <div className="eyebrow">
-                    <span className="tiny-line" /> HECHO PARA ENCONTRAR TU RITMO
-                  </div>
-                  <h1>
-                    Tu música.
-                    <br />
-                    <em>Tus acordes.</em>
-                  </h1>
-                  <p>
-                    Encuentra la letra y los acordes de tus canciones.
-                    <br />
-                    Dale play, escucha y empieza a tocar.
-                  </p>
-                  <div className="hero-assurance">
-                    <ShieldCheck size={16} />
-                    <span>Todo el análisis sucede en tu equipo.</span>
-                  </div>
-                </div>
-                <div className="record-art" aria-hidden="true">
-                  <div className="record-groove groove-one" />
-                  <div className="record-groove groove-two" />
-                  <div className="record-groove groove-three" />
-                  <div className="record-center">
-                    <span>mi</span>
-                    <i />
-                    <small>ACORDES</small>
-                  </div>
-                  <div className="floating-chord chord-one">
-                    C<small>DO MAYOR</small>
-                  </div>
-                  <div className="floating-chord chord-two">
-                    Am<small>LA MENOR</small>
-                  </div>
-                  <div className="record-label">
-                    ESCUCHAR ES EL PRIMER PASO <ArrowUpRight size={15} />
-                  </div>
-                </div>
-              </section>
-              <section className={`import-panel ${drag ? "drag-active" : ""}`}>
-                <div className="upload-symbol">
-                  <UploadCloud size={28} strokeWidth={1.5} />
-                </div>
-                <div className="import-copy">
-                  <h2>¿Qué quieres tocar hoy?</h2>
-                  <p>Arrastra un audio o video, o elígelo desde tu equipo.</p>
-                  <small>
-                    MP3, WAV, FLAC, M4A, MP4 y más · hasta 2 GiB / 60 min
-                  </small>
-                </div>
-                <div className="import-actions">
-                  <button
-                    className="button primary"
-                    onClick={() => void importPath()}
-                    disabled={busy}
-                  >
-                    {busy ? (
-                      <LoaderCircle size={17} className="spin" />
-                    ) : (
-                      <FolderOpen size={17} />
-                    )}{" "}
-                    {busy ? "Importando…" : "Elegir archivo"}
-                  </button>
-                  <button
-                    className="text-button"
-                    onClick={() => setYoutubeOpen(true)}
-                  >
-                    <Link2 size={15} /> Usar enlace de YouTube{" "}
-                    <ArrowUpRight size={13} />
-                  </button>
-                </div>
-              </section>
-              <section className="library-section">
-                <div className="section-heading">
-                  <div>
-                    <h2>
-                      Tu biblioteca <span>{data?.songs.length ?? 0}</span>
-                    </h2>
-                    <p>Canciones guardadas y listas para volver a ellas.</p>
-                  </div>
-                  {!!data?.songs.length && (
-                    <label className="search-field">
-                      <Search size={16} />
-                      <input
-                        placeholder="Buscar canción"
-                        aria-label="Buscar canción"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                      />
-                      {query && (
-                        <button
-                          aria-label="Limpiar búsqueda"
-                          onClick={() => setQuery("")}
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </label>
-                  )}
-                </div>
-                {data?.songs.length ? (
-                  <div className="song-table">
-                    <div className="table-head">
-                      <span>CANCIÓN</span>
-                      <span>DURACIÓN</span>
-                      <span>ESTADO</span>
-                      <span />
-                    </div>
-                    {visible.map((s, i) => (
-                      <button
-                        className="song-row"
-                        key={s.id}
-                        onClick={() => navigate(s.id)}
-                      >
-                        <span className="song-name">
-                          <span className={`song-art art-${i % 4}`}>
-                            <Disc3 size={25} strokeWidth={1.3} />
-                          </span>
-                          <span>
-                            <strong>{s.title}</strong>
-                            <small>
-                              {s.source.startsWith("https://")
-                                ? "YouTube"
-                                : "Archivo local"}{" "}
-                              ·{" "}
-                              {new Date(s.created_at * 1000).toLocaleDateString(
-                                "es-MX",
-                                { day: "numeric", month: "short" },
-                              )}
-                            </small>
-                          </span>
-                        </span>
-                        <span className="song-duration">
-                          {s.duration_ms ? clock(s.duration_ms) : "—"}
-                        </span>
-                        <span>
-                          <span
-                            className={`song-status ${s.status.startsWith("ready") ? "ready" : ""}`}
-                          >
-                            {s.status.startsWith("ready") ? (
-                              <Check size={12} />
-                            ) : (
-                              <span className="status-dot" />
-                            )}
-                            {s.status === "ready"
-                              ? "Lista para tocar"
-                              : s.status === "ready_with_warnings"
-                                ? "Revisar resultado"
-                                : "Sin analizar"}
-                          </span>
-                        </span>
-                        <ArrowUpRight size={17} className="row-arrow" />
-                      </button>
-                    ))}
-                    {!visible.length && (
-                      <div className="empty-search">
-                        No hay canciones con ese nombre.
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="empty-library">
-                    <div className="empty-strings" aria-hidden="true">
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                      <Music2 size={24} />
-                    </div>
-                    <div>
-                      <h3>Tu primera canción está por llegar.</h3>
-                      <p>Añade un archivo para descubrir cómo acompañarlo.</p>
-                    </div>
-                    <span>01 / EMPIEZA A ESCUCHAR</span>
-                  </div>
-                )}
-              </section>
-              <footer className="library-footer">
-                <span>
-                  <FileAudio2 size={15} /> Tus archivos, siempre a mano
-                </span>
-                <span>
-                  <Headphones size={15} /> Escucha y practica a tu ritmo
-                </span>
-                <span>
-                  <ShieldCheck size={15} /> Sin cuentas. Sin nube.
-                </span>
-              </footer>
-            </>
-          )}
-        </main>
-      </div>
+        )}
+      </main>
       {drag && (
         <div className="drop-overlay">
-          <UploadCloud size={48} />
-          <h2>Suelta aquí tu canción</h2>
-          <p>La copiaremos a tu biblioteca local.</p>
+          <UploadCloud size={45} />
+          <h2>Soltar archivo</h2>
         </div>
       )}
       {toast && (
@@ -620,10 +432,10 @@ export default function App() {
           className={`toast ${toast.error ? "toast-error" : ""}`}
           role={toast.error ? "alert" : "status"}
         >
-          <span>{toast.error ? "!" : <Check size={17} />}</span>
+          <span>{toast.error ? "!" : <Check size={19} />}</span>
           <p>{toast.message}</p>
           <button aria-label="Cerrar aviso" onClick={() => setToast(null)}>
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
       )}
@@ -657,19 +469,11 @@ export default function App() {
               disabled={busy}
               onClick={() => setYoutubeOpen(false)}
             >
-              <X size={20} />
+              <X size={21} />
             </button>
-            <div className="dialog-symbol">
-              <Link2 size={28} />
-            </div>
-            <span className="eyebrow">DE YOUTUBE A TUS MANOS</span>
-            <h2 id="youtube-heading">Una canción, un enlace.</h2>
-            <p>
-              Descargaremos el audio. La letra y los acordes se procesarán
-              después en este equipo.
-            </p>
+            <h2 id="youtube-heading">Abrir desde YouTube</h2>
             <label className="field-label" htmlFor="youtube-url">
-              Enlace de un video
+              Enlace del video
             </label>
             <input
               id="youtube-url"
@@ -691,17 +495,10 @@ export default function App() {
             />
             {data?.settings.offline && (
               <div className="notice">
-                <WifiOff size={17} />
-                <div>
-                  <strong>El modo sin conexión está activo.</strong>
-                  <p>Habilita las descargas para obtener el audio.</p>
-                  <button
-                    className="text-button"
-                    onClick={() => void toggleOffline()}
-                  >
-                    Habilitar descargas de YouTube <ArrowUpRight size={13} />
-                  </button>
-                </div>
+                <p>Desactiva «Sin conexión» para descargar.</p>
+                <button className="button" onClick={() => void toggleOffline()}>
+                  Permitir descargas
+                </button>
               </div>
             )}
             <div className="dialog-footer">
@@ -710,7 +507,7 @@ export default function App() {
                 disabled={busy}
                 onClick={() => setYoutubeOpen(false)}
               >
-                <ArrowLeft size={15} /> Volver
+                Cancelar
               </button>
               <button
                 className="button primary"
@@ -723,17 +520,10 @@ export default function App() {
                 }
                 onClick={() => void importYoutube()}
               >
-                {busy ? (
-                  <LoaderCircle size={16} className="spin" />
-                ) : (
-                  <ArrowDownToLine size={16} />
-                )}{" "}
-                Descargar y analizar
+                {busy && <LoaderCircle size={18} className="spin" />} Descargar
+                y analizar
               </button>
             </div>
-            <small className="dialog-note">
-              Usa contenido propio o que tengas permiso para descargar.
-            </small>
           </section>
         </div>
       )}

@@ -2,6 +2,18 @@
 
 Primera implementación funcional de Tauri/Rust verificada en Windows x64. Se mantiene la detección musical como experimental y la validación nativa de Linux/macOS como pendiente.
 
+## Actualización de interfaz simple
+
+La corrección solicitada por Rodrigo elimina la presentación SaaS y prioriza una herramienta de escritorio: barra de acciones, lista de canciones, reproductor compacto y hoja de letra/acordes. Texto base de 16 px, controles de al menos 14 px y hoja monoespaciada de 20 px con ajuste entre 16 y 32 px. La secuencia es opcional; avisos y herramientas avanzadas usan detalles desplegables.
+
+- `npm test`: **8/8**; `npm run test:packaging`: **4/4**, incluida la variante de distribución que evita reemplazar un ejecutable abierto.
+- `npm run build` y `cargo build -p mis-acordes --release --quiet`: aprobados.
+- Ejecutable `release/win32-x64-ui-simple/Mis Acordes.exe`: **17/17 comprobaciones nativas**, con herramientas y modelo incluidos. Evidencia: `docs/verification/ui-simple-windows.json`.
+- La hoja midió 574 px de alto en un viewport de 960 px y el reproductor 96 px. En 1024 × 768, la hoja mantuvo 388 px y no hubo desbordamiento horizontal. Se verificó el cambio de texto 20 → 22 → 20 px y mostrar/ocultar la secuencia.
+- Se revisaron las capturas del formato de acordes y de la ventana compacta. Continúan aprobados importación, análisis, reproducción, edición, exportación, transcripción Whisper real en español y cancelación. La interfaz registró cero peticiones externas y cero errores JavaScript.
+
+El ejecutable anterior permaneció abierto y no se cerró ni sobrescribió. La nueva carpeta contiene el mismo runtime y modelo local. El núcleo musical y los formatos de datos no cambiaron; los resultados iniciales del núcleo y los límites indicados abajo siguen aplicando.
+
 ## Evidencia final
 
 - `cargo test --workspace --locked --quiet`: **24 pruebas de núcleo aprobadas**, más los targets Tauri/CLI compilados; tres integraciones nativas se ejecutan aparte.

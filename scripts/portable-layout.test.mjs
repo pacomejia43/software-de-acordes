@@ -2,6 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { portableLayout } from "./portable-layout.mjs";
+test("UI builds use a separate directory without replacing the running version", () => {
+  const p = portableLayout("/project", "win32", "x64", "ui-simple");
+  assert(
+    p.executable.endsWith(path.join("win32-x64-ui-simple", "Mis Acordes.exe")),
+  );
+  assert.throws(() =>
+    portableLayout("/project", "win32", "x64", "../../escape"),
+  );
+});
 test("macOS desktop bundle has executable and Resources inside the app", () => {
   const p = portableLayout("/project", "darwin", "arm64");
   assert(

@@ -4,22 +4,17 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   Check,
-  ChevronDown,
-  Clock3,
-  Headphones,
   History,
-  Info,
   LoaderCircle,
-  Music2,
   Pause,
   Pencil,
   Play,
   RotateCcw,
   RotateCw,
   Save,
-  ShieldCheck,
-  Sparkles,
   X,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
@@ -70,6 +65,8 @@ export function SongWorkspace({
   const [audioError, setAudioError] = useState(false);
   const [rate, setRate] = useState(1);
   const [showHistory, setShowHistory] = useState(false);
+  const [showSequence, setShowSequence] = useState(false);
+  const [textSize, setTextSize] = useState(20);
   const audio = useRef<HTMLAudioElement>(null);
   const activeJob = job?.song_id === song.id ? job : null;
   const busy = !!activeJob;
@@ -180,127 +177,114 @@ export function SongWorkspace({
   };
   return (
     <div className="song-workspace">
-      <button className="text-button back-link" onClick={onBack}>
-        <ArrowLeft size={15} /> Tu biblioteca
-      </button>
       <div className="song-heading">
-        <div>
-          <div className="eyebrow">TU MOMENTO PARA TOCAR</div>
-          <h1>{song.title}</h1>
-          <div className="song-meta">
-            <span>
-              <Music2 size={14} />
-              {song.source.startsWith("https://") ? "YouTube" : "Archivo local"}
-            </span>
-            {ready && (
-              <span>
-                <Clock3 size={14} />
-                {clock(song.duration_ms)}
-              </span>
-            )}
-            <span>
-              <ShieldCheck size={14} /> Guardado en este equipo
-            </span>
-            {(song.edits.lyrics || song.edits.chords) && (
-              <span className="edited-badge">Editada</span>
-            )}
-          </div>
-        </div>
+        <button
+          className="icon-button"
+          aria-label="Tu biblioteca"
+          title="Volver"
+          onClick={onBack}
+        >
+          <ArrowLeft size={21} />
+        </button>
+        <h1 title={song.title}>{song.title}</h1>
         <div className="song-heading-actions">
+          <label className="check-label">
+            <input
+              type="checkbox"
+              aria-label="También transcribir la letra"
+              checked={withLyrics}
+              disabled={busy}
+              onChange={(e) => setWithLyrics(e.target.checked)}
+            />{" "}
+            Letra
+          </label>
           <button
-            className="icon-button"
-            aria-label="Historial de revisiones"
-            title="Historial de revisiones"
-            disabled={!song.revision}
-            onClick={() => setShowHistory(true)}
+            className="button"
+            aria-label={ready ? "Volver a analizar" : "Analizar canción"}
+            disabled={!!job || dirty}
+            onClick={() => void onAnalyze(withLyrics)}
           >
-            <History size={19} />
+            {busy ? (
+              <LoaderCircle size={18} className="spin" />
+            ) : (
+              <Play size={17} />
+            )}{" "}
+            Analizar
           </button>
-          <div className="export-group">
-            <button
-              className="button"
-              onClick={() => void exportSong("txt")}
-              disabled={!ready || dirty}
-            >
-              <ArrowDownToLine size={16} /> Exportar guía
-            </button>
-            <button
-              className="button export-json"
-              onClick={() => void exportSong("json")}
-              disabled={!ready || dirty}
-              title="Exportar todos los datos en JSON"
-            >
-              JSON
-            </button>
-          </div>
+          {ready && (
+            <>
+              <button
+                className="icon-button"
+                aria-label="Historial de revisiones"
+                title="Historial"
+                onClick={() => setShowHistory(true)}
+              >
+                <History size={21} />
+              </button>
+              <button
+                className="button"
+                onClick={() => void exportSong("txt")}
+                disabled={dirty}
+              >
+                <ArrowDownToLine size={18} /> Exportar TXT
+              </button>
+              <button
+                className="button"
+                onClick={() => void exportSong("json")}
+                disabled={dirty}
+              >
+                JSON
+              </button>
+            </>
+          )}
         </div>
       </div>
       {!!song.warnings.length && (
-        <div className="notice warning-notice">
-          <Info size={18} />
-          <div>
-            <strong>Hay detalles para revisar</strong>
-            {song.warnings.map((w, i) => (
-              <p key={i}>{w}</p>
-            ))}
-          </div>
-        </div>
+        <details className="notice warning-notice">
+          <summary>
+            <strong>Hay detalles para revisar</strong> ({song.warnings.length})
+          </summary>
+          {song.warnings.map((w, i) => (
+            <p key={i}>{w}</p>
+          ))}
+        </details>
       )}
-      {!ready || busy ? (
-        <section className={`analysis-panel ${busy ? "is-analyzing" : ""}`}>
-          <div className="analysis-symbol">
-            {busy ? (
-              <LoaderCircle size={30} className="spin" />
-            ) : (
-              <Headphones size={30} />
-            )}
-          </div>
+      {(!ready || busy) && (
+        <section className="analysis-panel">
           <div className="analysis-copy">
-            <h2>
-              {busy
-                ? "Encontrando la música en tu canción."
-                : "Tu canción ya está aquí."}
-            </h2>
-            <p>
-              {busy
-                ? activeJob.message
-                : "Analiza el audio para encontrar sus acordes y transcribir la letra."}
-            </p>
             {busy ? (
-              <div className="analysis-progress">
-                <div
-                  className="progress-track"
-                  role="progressbar"
-                  aria-label="Progreso del análisis"
-                  aria-valuenow={Math.round(activeJob.fraction * 100)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <i style={{ width: `${activeJob.fraction * 100}%` }} />
+              <>
+                <p>{activeJob.message}</p>
+                <div className="analysis-progress">
+                  <div
+                    className="progress-track"
+                    role="progressbar"
+                    aria-label="Progreso del análisis"
+                    aria-valuenow={Math.round(activeJob.fraction * 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <i style={{ width: `${activeJob.fraction * 100}%` }} />
+                  </div>
+                  <span>{Math.round(activeJob.fraction * 100)}%</span>
                 </div>
-                <span>{Math.round(activeJob.fraction * 100)}%</span>
-              </div>
+              </>
             ) : (
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={withLyrics}
-                  onChange={(e) => setWithLyrics(e.target.checked)}
-                />{" "}
-                También transcribir la letra
-              </label>
+              <p>
+                Pulsa Analizar para obtener los acordes
+                {withLyrics ? " y la letra" : ""}.
+              </p>
             )}
             {!busy && withLyrics && !modelReady && (
               <button
                 className="text-button model-reminder"
                 onClick={onSettings}
               >
-                Falta un modelo de letra. Instálalo desde Ajustes{" "}
-                <ChevronDown size={13} />
+                Instalar modelo de letra…
               </button>
             )}
           </div>
-          {busy ? (
+          {busy && (
             <button
               className="button"
               onClick={() => {
@@ -309,54 +293,54 @@ export function SongWorkspace({
                   .catch((e) => notify(String(e), true));
               }}
             >
-              <X size={15} /> Cancelar
-            </button>
-          ) : (
-            <button
-              className="button primary"
-              disabled={!!job}
-              onClick={() => void onAnalyze(withLyrics)}
-            >
-              <Sparkles size={17} /> Analizar canción
+              Cancelar
             </button>
           )}
         </section>
-      ) : null}
+      )}
       {ready && (
         <>
           <section className="player-card">
             <div className="current-chord">
-              <span className="eyebrow">ACORDE ACTUAL</span>
+              <span>Acorde</span>
               <strong data-testid="current-chord">
                 {activeChord?.label && activeChord.label !== "N"
                   ? activeChord.label
                   : "—"}
               </strong>
-              <span>
-                {activeChord?.label === "N"
-                  ? "Sin acorde reconocible"
-                  : activeChord?.quality === "minor"
-                    ? "Acorde menor"
-                    : activeChord?.quality === "major"
-                      ? "Acorde mayor"
-                      : "Escucha y acompaña"}
-              </span>
-              <div className="chord-decoration" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
             </div>
             <div className="player-body">
-              <div className="player-topline">
-                <span>
-                  <Headphones size={15} /> PRACTICA A TU RITMO
-                </span>
-                <span className="local-playback">
-                  <span className="status-dot" /> Audio local
-                </span>
+              <div className="transport">
+                <button
+                  className="icon-button"
+                  aria-label="Retroceder 10 segundos"
+                  title="Retroceder 10 s"
+                  disabled={!audioSource}
+                  onClick={() => seek(time - 10000)}
+                >
+                  <RotateCcw size={20} />
+                </button>
+                <button
+                  className="play-button"
+                  aria-label={playing ? "Pausar" : "Reproducir"}
+                  disabled={!audioSource}
+                  onClick={() => void togglePlay()}
+                >
+                  {playing ? (
+                    <Pause size={23} fill="currentColor" />
+                  ) : (
+                    <Play size={23} fill="currentColor" />
+                  )}
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label="Avanzar 10 segundos"
+                  title="Avanzar 10 s"
+                  disabled={!audioSource}
+                  onClick={() => seek(time + 10000)}
+                >
+                  <RotateCw size={20} />
+                </button>
               </div>
               <div className="waveform">
                 <svg
@@ -404,58 +388,22 @@ export function SongWorkspace({
                   style={{ left: `${(time / song.duration_ms) * 100}%` }}
                 />
               </div>
-              <div className="player-bottom">
-                <div className="transport">
-                  <button
-                    className="icon-button"
-                    aria-label="Retroceder 10 segundos"
-                    disabled={!audioSource}
-                    onClick={() => seek(time - 10000)}
-                  >
-                    <RotateCcw size={18} />
-                  </button>
-                  <button
-                    className="play-button"
-                    aria-label={playing ? "Pausar" : "Reproducir"}
-                    disabled={!audioSource}
-                    onClick={() => void togglePlay()}
-                  >
-                    {playing ? (
-                      <Pause size={21} fill="currentColor" />
-                    ) : (
-                      <Play size={21} fill="currentColor" />
-                    )}
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label="Avanzar 10 segundos"
-                    disabled={!audioSource}
-                    onClick={() => seek(time + 10000)}
-                  >
-                    <RotateCw size={18} />
-                  </button>
-                  <span className="playback-clock">
-                    <strong>{clock(time)}</strong>
-                    <span>/ {clock(song.duration_ms)}</span>
-                  </span>
-                </div>
-                <label className="speed-control">
-                  <span>Velocidad</span>
-                  <select
-                    aria-label="Velocidad de reproducción"
-                    value={rate}
-                    onChange={(e) => setRate(Number(e.target.value))}
-                  >
-                    <option value={0.75}>0.75×</option>
-                    <option value={1}>1×</option>
-                    <option value={1.25}>1.25×</option>
-                  </select>
-                </label>
-              </div>
+              <span className="playback-clock">
+                {clock(time)} / {clock(song.duration_ms)}
+              </span>
+              <select
+                className="speed-control"
+                aria-label="Velocidad de reproducción"
+                value={rate}
+                onChange={(e) => setRate(Number(e.target.value))}
+              >
+                <option value={0.75}>0.75×</option>
+                <option value={1}>1×</option>
+                <option value={1.25}>1.25×</option>
+              </select>
               {audioError && (
                 <p className="field-error">
-                  No se pudo abrir la copia de reproducción. Vuelve a analizar
-                  la canción.
+                  No se pudo abrir el audio. Vuelve a analizar la canción.
                 </p>
               )}
             </div>
@@ -480,41 +428,65 @@ export function SongWorkspace({
             <div className="results-tabs">
               <button
                 className={!editing ? "selected" : ""}
+                aria-label="Acompañamiento"
                 onClick={() => setEditing(false)}
               >
-                <Music2 size={16} /> Acompañamiento
+                Letra y acordes
               </button>
               <button
                 className={editing ? "selected" : ""}
+                aria-label="Editar resultado"
                 disabled={busy}
                 onClick={() => setEditing(true)}
               >
-                <Pencil size={15} /> Editar resultado{" "}
-                {dirty && <i className="unsaved-dot" />}
+                <Pencil size={18} /> Editar{dirty ? " *" : ""}
               </button>
             </div>
             <div className="result-actions">
-              {dirty ? (
+              {dirty && (
                 <button
-                  className="button primary small"
+                  className="button primary"
+                  aria-label="Guardar cambios"
                   disabled={!!validation || saving || busy}
                   onClick={() => void saveChanges()}
                 >
                   {saving ? (
-                    <LoaderCircle size={15} className="spin" />
+                    <LoaderCircle size={18} className="spin" />
                   ) : (
-                    <Save size={15} />
+                    <Save size={18} />
                   )}{" "}
-                  Guardar cambios
+                  Guardar
                 </button>
-              ) : (
-                <button
-                  className="text-button"
-                  disabled={!!job}
-                  onClick={() => void onAnalyze(withLyrics)}
-                >
-                  <RotateCcw size={14} /> Volver a analizar
-                </button>
+              )}
+              {!editing && (
+                <>
+                  <button
+                    className="button sequence-toggle"
+                    aria-pressed={showSequence}
+                    onClick={() => setShowSequence(!showSequence)}
+                  >
+                    Secuencia
+                  </button>
+                  <div className="text-zoom">
+                    <button
+                      className="icon-button"
+                      aria-label="Reducir texto"
+                      disabled={textSize <= 16}
+                      onClick={() => setTextSize(Math.max(16, textSize - 2))}
+                    >
+                      <Minus size={18} />
+                    </button>
+                    <span>{textSize}</span>
+                    <button
+                      className="icon-button"
+                      aria-label="Aumentar texto"
+                      disabled={textSize >= 32}
+                      onClick={() => setTextSize(Math.min(32, textSize + 2))}
+                    >
+                      <Plus size={18} />
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -540,89 +512,47 @@ export function SongWorkspace({
               }}
             />
           ) : (
-            <div className="results-grid">
-              <section className="lyrics-card">
-                <div className="card-heading">
-                  <div>
-                    <span className="eyebrow">SIGUE LA CANCIÓN</span>
-                    <h2>Letra y acordes</h2>
-                  </div>
-                  <span className="muted-caption">
-                    Pulsa un acorde para escucharlo
-                  </span>
-                </div>
+            <div
+              className={`results-grid ${showSequence ? "with-sequence" : ""}`}
+            >
+              <section className="lyrics-card" aria-label="Letra y acordes">
                 {!lyrics.length && (
-                  <div className="lyrics-info">
-                    <Info size={16} />
-                    <p>
-                      No hay letra transcrita. Puedes acompañar la canción con
-                      la secuencia de acordes o añadir la letra en el editor.
-                    </p>
-                  </div>
+                  <p className="lyrics-info">
+                    Sin letra. Puedes añadirla en Editar.
+                  </p>
                 )}
                 <ChordSheet
                   lyrics={lyrics}
                   chords={chords}
                   time={time}
                   onSeek={seek}
+                  textSize={textSize}
                 />
               </section>
-              <aside className="chord-sequence">
-                <div className="card-heading">
-                  <div>
-                    <span className="eyebrow">LA ARMONÍA, PASO A PASO</span>
-                    <h2>Secuencia</h2>
+              {showSequence && (
+                <aside className="chord-sequence">
+                  <h2>Secuencia</h2>
+                  <div className="sequence-scroll">
+                    {chords.length ? (
+                      chords.map((c, i) => (
+                        <button
+                          key={i}
+                          className={`sequence-row ${c === activeChord ? "active" : ""}`}
+                          onClick={() => seek(c.start_ms)}
+                        >
+                          <strong>{c.label === "N" ? "—" : c.label}</strong>
+                          <span>{clock(c.start_ms)}</span>
+                          <Play size={15} />
+                        </button>
+                      ))
+                    ) : (
+                      <p className="sequence-empty">Sin acordes.</p>
+                    )}
                   </div>
-                  <span className="counter-pill">
-                    {chords.filter((c) => c.label !== "N").length}
-                  </span>
-                </div>
-                <div className="sequence-scroll">
-                  {chords.length ? (
-                    chords.map((c, i) => (
-                      <button
-                        key={i}
-                        className={`sequence-row ${c === activeChord ? "active" : ""} ${c.label === "N" ? "no-chord" : ""}`}
-                        onClick={() => seek(c.start_ms)}
-                      >
-                        <span className="sequence-index">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        <strong>{c.label === "N" ? "—" : c.label}</strong>
-                        <span>
-                          {clock(c.start_ms)}
-                          <small>
-                            {clock(c.end_ms - c.start_ms)} de duración
-                          </small>
-                        </span>
-                        {c === activeChord && playing ? (
-                          <span className="equalizer">
-                            <i />
-                            <i />
-                            <i />
-                          </span>
-                        ) : (
-                          <Play size={12} />
-                        )}
-                      </button>
-                    ))
-                  ) : (
-                    <div className="sequence-empty">
-                      No se detectaron acordes. Puedes añadirlos en el editor.
-                    </div>
-                  )}
-                </div>
-              </aside>
+                </aside>
+              )}
             </div>
           )}
-          <div className="result-footnote">
-            <Info size={14} />
-            <span>
-              Detección experimental de acordes mayores y menores. Las
-              posiciones sobre la letra son aproximadas y se pueden ajustar en
-              el editor. Revisa la armonía y la letra antes de usarlas.
-            </span>
-          </div>
         </>
       )}
       {showHistory && (
@@ -632,7 +562,7 @@ export function SongWorkspace({
           onRestored={(saved) => {
             onSaved(saved);
             setShowHistory(false);
-            notify("La revisión se recuperó como una nueva corrección.");
+            notify("Revisión recuperada.");
           }}
           notify={notify}
         />
@@ -676,8 +606,7 @@ function RevisionDialog({
         >
           <X size={20} />
         </button>
-        <span className="eyebrow">TUS CAMBIOS SE CONSERVAN</span>
-        <h2 id="history-title">Historial de la canción</h2>
+        <h2 id="history-title">Historial</h2>
         <p>
           Revisión actual: {song.revision}. Recuperar una anterior crea una
           nueva corrección.

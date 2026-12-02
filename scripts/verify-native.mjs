@@ -70,7 +70,23 @@ try {
       external.push(url);
   });
   await page.waitForLoadState("networkidle");
-  await page.getByRole("heading", { name: /Tu música/ }).waitFor();
+  await page
+    .getByRole("heading", { name: "Abre una canción", exact: true })
+    .waitFor();
+  const readability = await page.evaluate(() => ({
+    base: parseFloat(getComputedStyle(document.body).fontSize),
+    controls: [...document.querySelectorAll(".app-toolbar .button")].map((e) =>
+      parseFloat(getComputedStyle(e).fontSize),
+    ),
+    text: document.body.innerText.length,
+  }));
+  assert(readability.base >= 16);
+  assert(readability.controls.every((size) => size >= 14));
+  assert(readability.text < 350);
+  check(
+    "Simple desktop layout has readable controls and concise empty state",
+    readability,
+  );
   const invoke = (command, args = {}) =>
     page.evaluate(
       ({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args),
@@ -278,7 +294,50 @@ try {
     "Reference format: blue chords exactly above monospace words",
     alignment,
   );
+  const sheetSize = () =>
+    page
+      .getByTestId("chord-sheet")
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  assert.equal(await sheetSize(), 20);
+  await page
+    .getByRole("button", { name: "Aumentar texto", exact: true })
+    .click();
+  assert.equal(await sheetSize(), 22);
+  await page
+    .getByRole("button", { name: "Reducir texto", exact: true })
+    .click();
+  assert.equal(await sheetSize(), 20);
+  assert.equal(await page.locator(".chord-sequence").count(), 0);
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  await page.locator(".chord-sequence").waitFor();
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  assert.equal(await page.locator(".chord-sequence").count(), 0);
+  const workspaceGeometry = await page.evaluate(() => ({
+    viewport: innerHeight,
+    sheet: document.querySelector(".chord-sheet").getBoundingClientRect()
+      .height,
+    player: document.querySelector(".player-card").getBoundingClientRect()
+      .height,
+  }));
+  assert(workspaceGeometry.sheet > workspaceGeometry.viewport * 0.45);
+  assert(workspaceGeometry.player <= 115);
+  check(
+    "Large adjustable chord sheet, compact player and optional sequence",
+    workspaceGeometry,
+  );
   await page.screenshot({ path: path.join(output, "04-chord-sheet.png") });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const compact = await page.evaluate(() => ({
+    viewport: innerWidth,
+    scroll: document.documentElement.scrollWidth,
+    sheet: document.querySelector(".chord-sheet").getBoundingClientRect()
+      .height,
+  }));
+  assert(compact.scroll <= compact.viewport + 1);
+  assert(compact.sheet > 300);
+  await page.screenshot({ path: path.join(output, "05-compact-layout.png") });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  check("Readable compact desktop layout at 1024 × 768", compact);
   await page.getByRole("button", { name: /Editar resultado/ }).click();
   await page
     .getByRole("button", { name: "Posición del acorde 2", exact: true })

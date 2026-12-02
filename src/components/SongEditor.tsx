@@ -43,11 +43,8 @@ export function SongEditor({
     <section className="editor-card">
       <div className="editor-heading">
         <div>
-          <h2>Hazla tuya.</h2>
-          <p>
-            Corrige lo que escuchas. Los tiempos se indican en segundos desde el
-            inicio.
-          </p>
+          <h2>Editar</h2>
+          <p>Tiempos en segundos.</p>
         </div>
         <button className="text-button" disabled={disabled} onClick={onReset}>
           <RotateCcw size={14} /> Usar resultado automático
@@ -76,10 +73,10 @@ export function SongEditor({
         <div
           className={`editor-labels ${tab === "chords" ? "editor-chord-row" : ""}`}
         >
-          <span>INICIO (s)</span>
-          <span>FIN (s)</span>
-          <span>{tab === "chords" ? "ACORDE" : "LETRA"}</span>
-          {tab === "chords" && <span>SOBRE LA LETRA</span>}
+          <span>Inicio (s)</span>
+          <span>Fin (s)</span>
+          <span>{tab === "chords" ? "Acorde" : "Letra"}</span>
+          {tab === "chords" && <span>Palabra</span>}
           <span />
         </div>
         {tab === "chords"
@@ -270,7 +267,7 @@ function ChordAnchorPicker({
         >
           <X size={19} />
         </button>
-        <span className="eyebrow">ACORDE SOBRE PALABRA</span>
+
         <h2 id="anchor-title">¿Dónde va {chord.label}?</h2>
         <p>
           Elige la palabra sobre la que aparecerá el acorde. Puedes ajustar el

@@ -1,16 +1,6 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import {
-  Check,
-  FileDown,
-  FolderOpen,
-  Info,
-  LoaderCircle,
-  Save,
-  ShieldCheck,
-  WifiOff,
-  X,
-} from "lucide-react";
+import { Check, FolderOpen, Info, LoaderCircle, Save, X } from "lucide-react";
 import { api } from "../lib/ipc";
 import type { Diagnostics, Settings } from "../lib/types";
 
@@ -29,7 +19,6 @@ export function SettingsDialog({
 }) {
   const [draft, setDraft] = useState(settings);
   const [busy, setBusy] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
   const chooseModel = async () => {
     try {
       const path = await open({
@@ -96,92 +85,66 @@ export function SettingsDialog({
           disabled={busy}
           onClick={onClose}
         >
-          <X size={20} />
+          <X size={22} />
         </button>
-        <span className="eyebrow">A TU MANERA, EN TU EQUIPO</span>
         <h2 id="settings-title">Ajustes</h2>
-        <p>
-          Prepara lo necesario una vez. Después, toca sin depender de internet.
-        </p>
         <div className="settings-scroll">
           <section className="setting-section">
-            <div className="setting-heading">
-              <ShieldCheck size={20} />
-              <div>
-                <h3>Todo se procesa aquí.</h3>
-                <p>
-                  La letra y los acordes nunca se envían a un servicio externo.
-                </p>
-              </div>
-            </div>
-            <label className="offline-setting">
-              <span>
-                <strong>
-                  <WifiOff size={16} /> Modo sin conexión
-                </strong>
-                <small>
-                  {draft.offline
-                    ? "Descargas de YouTube deshabilitadas."
-                    : "YouTube disponible al importar un enlace."}
-                </small>
-              </span>
+            <label className="check-label">
               <input
                 type="checkbox"
-                className="switch-input"
                 checked={draft.offline}
                 onChange={(e) =>
                   setDraft({ ...draft, offline: e.target.checked })
                 }
-              />
+              />{" "}
+              Sin conexión
             </label>
+            <p className="setting-note">
+              Deshabilita las descargas de YouTube. El análisis siempre es
+              local.
+            </p>
           </section>
           <section className="setting-section">
-            <div className="setting-heading">
-              <FileDown size={20} />
-              <div>
-                <h3>Modelo de transcripción</h3>
-                <p>Whisper multilingüe en formato GGML de whisper.cpp.</p>
-              </div>
-            </div>
+            <h3>Transcripción</h3>
             <div className="model-status">
               <span
                 className={`tool-dot ${diagnostics.model.available ? "available" : ""}`}
               >
                 {diagnostics.model.available ? (
-                  <Check size={13} />
+                  <Check size={18} />
                 ) : (
-                  <Info size={13} />
+                  <Info size={18} />
                 )}
               </span>
               <div>
                 <strong>
                   {draft.model_path
                     ? draft.model_path.split(/[\\/]/).at(-1)
-                    : "Todavía no hay un modelo instalado"}
+                    : "Falta un modelo Whisper"}
                 </strong>
-                <small>{diagnostics.model.detail}</small>
+                <small>
+                  {diagnostics.model.available
+                    ? "Listo"
+                    : diagnostics.model.detail}
+                </small>
               </div>
               <button
-                className="button small"
+                className="button"
                 disabled={busy}
                 onClick={() => void chooseModel()}
               >
                 {busy ? (
-                  <LoaderCircle size={15} className="spin" />
+                  <LoaderCircle size={18} className="spin" />
                 ) : (
-                  <FolderOpen size={15} />
+                  <FolderOpen size={18} />
                 )}{" "}
                 Importar modelo
               </button>
             </div>
-            <p className="setting-note">
-              Se copia desde un archivo de tu disco. No se descarga nada
-              automáticamente. Usa un modelo multilingüe para canciones en
-              español.
-            </p>
             <div className="settings-two-col">
               <label className="field-label">
-                Idioma de la canción
+                Idioma
                 <select
                   className="text-input"
                   value={draft.language}
@@ -190,7 +153,7 @@ export function SettingsDialog({
                   }
                 >
                   <option value="es">Español</option>
-                  <option value="auto">Detectar automáticamente</option>
+                  <option value="auto">Automático</option>
                   <option value="en">Inglés</option>
                   <option value="pt">Portugués</option>
                   <option value="fr">Francés</option>
@@ -213,8 +176,8 @@ export function SettingsDialog({
               </label>
             </div>
           </section>
-          <section className="setting-section">
-            <h3>Herramientas locales</h3>
+          <details className="setting-section advanced-settings">
+            <summary>Herramientas y archivos</summary>
             <div className="tools-grid">
               {diagnostics.tools.map((tool) => (
                 <div className="tool-chip" key={tool.name}>
@@ -222,58 +185,48 @@ export function SettingsDialog({
                     className={`status-dot ${tool.available ? "" : "missing"}`}
                   />
                   {tool.name}
-                  <small>{tool.available ? "Disponible" : "Falta"}</small>
+                  <span>{tool.available ? "Disponible" : "Falta"}</span>
                 </div>
               ))}
             </div>
-            <button
-              className="text-button"
-              onClick={() => setAdvanced(!advanced)}
-            >
-              {advanced ? "Ocultar" : "Configurar"} rutas de herramientas
-            </button>
-            {advanced && (
-              <div className="advanced-paths">
-                {(
-                  [
-                    "ffmpeg_path",
-                    "ffprobe_path",
-                    "whisper_path",
-                    "ytdlp_path",
-                    "deno_path",
-                  ] as const
-                ).map((key, i) => (
-                  <label className="field-label" key={key}>
-                    {["FFmpeg", "FFprobe", "Whisper CLI", "yt-dlp", "Deno"][i]}
-                    <div className="path-field">
-                      <input
-                        className="text-input"
-                        value={draft[key]}
-                        onChange={(e) =>
-                          setDraft({ ...draft, [key]: e.target.value })
-                        }
-                        spellCheck={false}
-                      />
-                      <button
-                        className="icon-button"
-                        aria-label={`Buscar ${key}`}
-                        onClick={() => void chooseTool(key)}
-                      >
-                        <FolderOpen size={17} />
-                      </button>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            )}
-          </section>
-          <section className="setting-section storage-setting">
-            <h3>Tu biblioteca local</h3>
-            <p>{diagnostics.data_dir}</p>
-            <small>
-              Las canciones, las correcciones y los modelos se guardan aquí.
-            </small>
-          </section>
+            <div className="advanced-paths">
+              {(
+                [
+                  "ffmpeg_path",
+                  "ffprobe_path",
+                  "whisper_path",
+                  "ytdlp_path",
+                  "deno_path",
+                ] as const
+              ).map((key, i) => (
+                <label className="field-label" key={key}>
+                  {["FFmpeg", "FFprobe", "Whisper CLI", "yt-dlp", "Deno"][i]}
+                  <div className="path-field">
+                    <input
+                      className="text-input"
+                      value={draft[key]}
+                      onChange={(e) =>
+                        setDraft({ ...draft, [key]: e.target.value })
+                      }
+                      spellCheck={false}
+                    />
+                    <button
+                      className="icon-button"
+                      aria-label={`Buscar ${key}`}
+                      onClick={() => void chooseTool(key)}
+                    >
+                      <FolderOpen size={20} />
+                    </button>
+                  </div>
+                </label>
+              ))}
+            </div>
+            <h3>Biblioteca</h3>
+            <p className="storage-path">{diagnostics.data_dir}</p>
+            <p className="setting-note">
+              Acordes mayores y menores: detector experimental.
+            </p>
+          </details>
           {diagnostics.recovery_notice && (
             <div className="notice">{diagnostics.recovery_notice}</div>
           )}
@@ -293,11 +246,11 @@ export function SettingsDialog({
             onClick={() => void persist()}
           >
             {busy ? (
-              <LoaderCircle size={16} className="spin" />
+              <LoaderCircle size={18} className="spin" />
             ) : (
-              <Save size={16} />
+              <Save size={18} />
             )}{" "}
-            Guardar ajustes
+            Guardar
           </button>
         </div>
       </section>

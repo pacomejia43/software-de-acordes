@@ -10,7 +10,7 @@ El código propio de Mis Acordes se distribuye bajo MIT. Los ejecutables auxilia
 | FFmpeg/ffprobe | https://ffmpeg.org/ ; build Windows Gyan 8.1.1 | La licencia depende de la build; conservar configuración y cumplir avisos/fuentes de la build concreta |
 | yt-dlp ejecutable oficial | https://github.com/yt-dlp/yt-dlp | Código principal Unlicense; el ejecutable empaqueta componentes adicionales con sus propias licencias |
 | Deno | https://github.com/denoland/deno | MIT y avisos de sus dependencias |
-| DM Sans, DM Serif Display, IBM Plex Mono | Paquetes @fontsource en package-lock.json | SIL Open Font License; recursos locales, sin Google Fonts/CDN en ejecución |
+| IBM Plex Mono | Paquete @fontsource en package-lock.json | SIL Open Font License; recurso local para la hoja de acordes. La interfaz usa la fuente del sistema |
 
 El inventario exacto de herramientas, versiones y hashes se produce en `runtime/manifest.json`; sus avisos se guardan en `runtime/licenses/`. No es una autorización para omitir el código fuente correspondiente ni los avisos de dependencias al publicar binarios. Esta entrega es una compilación local de desarrollo; no se ha publicado un instalador firmado.
 

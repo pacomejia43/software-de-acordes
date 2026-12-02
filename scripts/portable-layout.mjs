@@ -1,6 +1,9 @@
 import path from "node:path";
-export function portableLayout(root, platform, arch) {
-  const output = path.join(root, "release", `${platform}-${arch}`);
+export function portableLayout(root, platform, arch, variant = "") {
+  if (variant && !/^[a-z0-9-]+$/.test(variant))
+    throw new Error("Invalid package variant");
+  const suffix = variant ? `-${variant}` : "";
+  const output = path.join(root, "release", `${platform}-${arch}${suffix}`);
   const resources =
     platform === "darwin"
       ? path.join(output, "Mis Acordes.app", "Contents", "Resources")
@@ -19,6 +22,10 @@ export function portableLayout(root, platform, arch) {
     archive:
       platform === "win32"
         ? null
-        : path.join(root, "release", `mis-acordes-${platform}-${arch}.tar.gz`),
+        : path.join(
+            root,
+            "release",
+            `mis-acordes-${platform}-${arch}${suffix}.tar.gz`,
+          ),
   };
 }

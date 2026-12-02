@@ -4,13 +4,15 @@ Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o 
 
 ## Usar la versión Windows preparada
 
-Abre `release/win32-x64/Mis Acordes.exe`. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+La interfaz simplificada está en `release/win32-x64-ui-simple/Mis Acordes.exe`. Cierra la versión anterior antes de abrirla: ambas usan la misma biblioteca. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
 
 1. Elige un archivo o arrástralo a la ventana.
-2. Pulsa **Analizar canción**; puedes desactivar la letra para un instrumental.
+2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
 3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada.
-4. En **Editar resultado**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
+4. En **Editar**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
 5. Exporta una guía TXT con acordes sobre letra o un JSON completo. El historial permite recuperar revisiones.
+
+La ventana tiene una barra de herramientas y la lista de canciones a la izquierda. La hoja usa texto de 20 px, ajustable con **− / +** entre 16 y 32 px; **Secuencia** muestra u oculta la lista de cambios de acorde. Los detalles técnicos de los ajustes y avisos se despliegan cuando se necesitan.
 
 Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Los saltos de línea, líneas vacías y rótulos como `CORO` se conservan. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
 
@@ -48,6 +50,8 @@ npm run build
 cargo build -p mis-acordes --release --locked
 node scripts/package-portable.mjs
 ```
+
+Para conservar otra versión abierta, `node scripts/package-portable.mjs --variant ui-simple` crea una carpeta independiente. El paquete predeterminado continúa usando `release/win32-x64/` en Windows.
 
 La compilación directa usa recursos empaquetados y no depende de Vite al ejecutar. `npm run desktop:build` usa el CLI Tauri. La configuración del instalador Windows utiliza el instalador **offline** de WebView2; la carpeta portable necesita que WebView2 ya esté instalado. El instalador completo y la firma pública no se han publicado.
 

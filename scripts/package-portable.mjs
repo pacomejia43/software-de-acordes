@@ -7,8 +7,9 @@ export async function packagePortable({
   platform = process.platform,
   arch = process.arch,
   withModel = true,
+  variant = "",
 } = {}) {
-  const layout = portableLayout(root, platform, arch);
+  const layout = portableLayout(root, platform, arch, variant);
   const { output, executable, resources, archive } = layout;
   await fs.mkdir(path.dirname(executable), { recursive: true });
   await fs.mkdir(resources, { recursive: true });
@@ -55,6 +56,9 @@ export async function packagePortable({
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const result = await packagePortable({
     withModel: !process.argv.includes("--without-model"),
+    variant: process.argv.includes("--variant")
+      ? (process.argv[process.argv.indexOf("--variant") + 1] ?? "")
+      : "",
   });
   console.log(
     `Portable development build: ${result.output}${result.archive ? `\nArchive: ${result.archive}` : ""}`,

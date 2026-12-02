@@ -9,11 +9,13 @@ export function ChordSheet({
   chords,
   time,
   onSeek,
+  textSize = 20,
 }: {
   lyrics: LyricSegment[];
   chords: ChordSegment[];
   time: number;
   onSeek: (time: number) => void;
+  textSize?: number;
 }) {
   const lines = useMemo(() => sheetLines(lyrics, chords), [lyrics, chords]);
   const active = activeAt(chords, time);
@@ -23,7 +25,11 @@ export function ChordSheet({
     [lyrics, chords],
   );
   return (
-    <div className="chord-sheet" data-testid="chord-sheet">
+    <div
+      className="chord-sheet"
+      data-testid="chord-sheet"
+      style={{ fontSize: textSize }}
+    >
       {lines.map((line, i) =>
         line.kind === "blank" ? (
           <div className="sheet-stanza-break" key={i} />
