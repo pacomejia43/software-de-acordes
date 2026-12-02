@@ -2,6 +2,28 @@
 
 Aplicación de escritorio de código abierto para sacar letra y acordes de una canción y practicar con ella. Importa audio o video, transcribe con Whisper y analiza la armonía en tu equipo. Sin cuentas, subida de canciones ni telemetría.
 
+## Capturas
+
+Capturas reales de Windows con una canción de ejemplo.
+
+**Letra y acordes sincronizados**
+
+La hoja mantiene los acordes encima de las palabras y destaca el que toca.
+
+![Letra y acordes sincronizados en Mis Acordes](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/hoja-de-acordes.png)
+
+**Mezclador local de cuatro pistas**
+
+Controla voz, bajo, batería y otros instrumentos; requiere el separador local opcional.
+
+![Mezclador local de cuatro pistas](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/mezclador-local.png)
+
+**Banco de acordes de guitarra**
+
+Muestra posiciones, dedos y cejillas de los acordes.
+
+![Banco de acordes de guitarra con el diagrama de Fa menor](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/banco-de-guitarra.png)
+
 ## Descargar
 
 Descarga el paquete de tu equipo desde la [última versión publicada](https://github.com/rodrigo2392/mis-acordes/releases/latest):
@@ -86,25 +108,6 @@ El panel **Herramientas** reúne siete tareas:
 | Exportación | PDF, ChordPro y TXT como guías de lectura; JSON con análisis y ediciones originales. |
 
 **Guardar práctica** conserva por canción el bucle, tono, ritmo y secciones. Las exportaciones de guía aplican el tono y la cejilla elegidos; el JSON conserva los datos sin transponer.
-
-## Capturas
-
-Capturas reales de Windows con una canción de ejemplo. La hoja mantiene los acordes encima de las palabras y destaca el que toca.
-
-![Letra y acordes sincronizados en Mis Acordes](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/hoja-de-acordes.png)
-
-<details>
-<summary>Ver el mezclador y el banco de guitarra</summary>
-
-El mezclador controla voz, bajo, batería y otros instrumentos; requiere el separador local opcional.
-
-![Mezclador local de cuatro pistas](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/mezclador-local.png)
-
-El banco muestra posiciones, dedos y cejillas de los acordes de guitarra.
-
-![Banco de acordes de guitarra con el diagrama de Fa menor](https://raw.githubusercontent.com/rodrigo2392/mis-acordes/main/docs/images/banco-de-guitarra.png)
-
-</details>
 
 ## Separación opcional con Demucs
 
