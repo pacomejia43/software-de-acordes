@@ -1,110 +1,148 @@
 # Mis Acordes
 
-Aplicación de escritorio Tauri 2 con núcleo Rust para importar una canción o video, transcribir su letra y detectar acordes **en el equipo**. Interfaz React/TypeScript empaquetada, sin cuentas, servicios de inferencia, fuentes remotas ni telemetría.
+Aplicación de escritorio de código abierto para sacar letra y acordes de una canción y practicar con ella. Importa audio o video, transcribe con Whisper y analiza la armonía en tu equipo. Sin cuentas, subida de canciones ni telemetría.
 
-## Usar la versión Windows preparada
+## Descargar
 
-La única release Windows está en `release/win32-x64/Mis Acordes.exe`. Integra el banco de acordes de guitarra, los títulos de YouTube, la letra en frases completas con sus acordes encima, la interfaz simplificada y el detector armónico v2. Conserva sus carpetas `runtime/` y `models/` al lado del ejecutable. Esta carpeta de desarrollo incluye Whisper small multilingüe y las herramientas locales. La biblioteca se crea en el directorio de datos del usuario, separada del programa.
+Descarga el paquete de tu equipo desde la [última versión publicada](https://github.com/rodrigo2392/mis-acordes/releases/latest):
+
+| Sistema | Descarga |
+| --- | --- |
+| Windows x64 | [mis-acordes-win32-x64.zip](https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-win32-x64.zip) |
+| Linux x64 | [mis-acordes-linux-x64.tar.gz](https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-linux-x64.tar.gz) |
+| macOS Apple Silicon | [mis-acordes-darwin-arm64.tar.gz](https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-darwin-arm64.tar.gz) |
+| macOS Intel | [mis-acordes-darwin-x64.tar.gz](https://github.com/rodrigo2392/mis-acordes/releases/latest/download/mis-acordes-darwin-x64.tar.gz) |
+
+Cada paquete incluye la aplicación, whisper.cpp para CPU y el modelo Whisper **small multilingüe**. Conserva la carpeta completa al extraerlo: el ejecutable necesita sus recursos. **FFmpeg/ffprobe, yt-dlp, Deno y Demucs no están incluidos.**
+
+Windows cuenta con verificación nativa de la aplicación. CI incluye compilación y pruebas para Windows, Linux y macOS; la validación interactiva de Linux y macOS sigue pendiente. Los paquetes no tienen firma de código ni notarización.
+
+## Instalar y abrir
+
+**Instala FFmpeg antes de analizar archivos.** Se necesitan sus dos comandos, `ffmpeg` y `ffprobe`, disponibles en el `PATH` o seleccionados en **Ajustes → Herramientas y archivos**. La [página oficial de FFmpeg](https://ffmpeg.org/download.html) enlaza las distribuciones para cada sistema.
+
+### Windows
+
+1. Instala FFmpeg, por ejemplo desde PowerShell con `winget install --id Gyan.FFmpeg -e`. Después, vuelve a abrir Mis Acordes para que reciba el `PATH` actualizado.
+2. Extrae el ZIP y abre **Mis Acordes.exe**.
+3. Si el equipo no tiene Microsoft Edge WebView2 Runtime, instala el [runtime de Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+### Linux
+
+En Debian/Ubuntu con WebKitGTK 4.1 disponible:
+
+```sh
+sudo apt install ffmpeg libwebkit2gtk-4.1-0
+tar -xzf mis-acordes-linux-x64.tar.gz
+```
+
+Abre `mis-acordes` dentro de la carpeta extraída. En otras distribuciones instala los paquetes equivalentes de FFmpeg y WebKitGTK 4.1. El paquete usa bibliotecas del sistema; no es un AppImage autónomo.
+
+### macOS
+
+Requiere macOS 12 o posterior. Instala FFmpeg con [Homebrew](https://formulae.brew.sh/formula/ffmpeg):
+
+```sh
+brew install ffmpeg
+```
+
+Extrae el archivo de tu arquitectura y abre **Mis Acordes.app**. Puedes moverla a Aplicaciones. Al ser una aplicación sin firmar, macOS puede pedir confirmación: usa clic derecho → **Abrir**, o la opción **Abrir igualmente** en Privacidad y seguridad si el sistema la ofrece.
+
+### YouTube y modelos
+
+Para importar un enlace de YouTube instala también [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) y [Deno](https://docs.deno.com/runtime/getting_started/installation/), y hazlos accesibles en el `PATH` o selecciona sus ejecutables en Ajustes. Activa las descargas en la aplicación y pega la URL de un video individual. Se conserva su título junto al audio.
+
+El modo sin conexión está activo inicialmente. Solo la descarga solicitada de YouTube necesita red durante el uso; la transcripción y los acordes se procesan localmente y nunca suben el audio. La aplicación no descarga herramientas ni modelos automáticamente. Para preparar un equipo sin internet, transfiere antes las dependencias y el paquete completo.
+
+En **Ajustes** puedes elegir los ejecutables locales e importar modelos desde disco. Los modelos de letra deben ser GGML de whisper.cpp (`.bin`); no se admiten `.pt` ni GGUF. El modelo small ya viene incluido en las descargas públicas.
+
+## Primeros pasos
 
 1. Elige un archivo o arrástralo a la ventana.
-2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
-3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada. Cada frase ocupa un renglón con todos sus cambios de acorde; cambiar de acorde no parte la letra.
-4. En **Editar**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
-5. Elige TXT, PDF, ChordPro o JSON y pulsa **Exportar**. El historial permite recuperar revisiones.
+2. Pulsa **Analizar**. Puedes desactivar **Letra** para un instrumental.
+3. Reproduce la canción y lee la hoja sincronizada.
+4. En **Editar**, corrige lo que necesites; después elige un formato y pulsa **Exportar**.
 
-La ventana tiene una barra de herramientas y la lista de canciones a la izquierda. La hoja usa texto de 20 px, ajustable con **− / +** entre 16 y 32 px; **Secuencia** muestra u oculta la lista de cambios de acorde. Los detalles técnicos de los ajustes y avisos se despliegan cuando se necesitan.
+## Qué puedes hacer
 
-Para quitar una canción, ábrela y pulsa la papelera **Eliminar canción** en sus acciones. La confirmación elimina su copia de audio, letra, acordes e historial de la biblioteca; conserva el archivo original. Si hay cambios sin guardar, los indica antes de eliminar. Termina o cancela el análisis de esa canción para poder borrarla. Detalles en [docs/delete-song.md](docs/delete-song.md).
+- Importar archivos locales de audio o video, o descargar un video de YouTube con su título.
+- Obtener letra con tiempos mediante Whisper local y acordes mediante un detector experimental en Rust.
+- Leer frases completas con los acordes encima de las palabras: un cambio de acorde no corta el renglón y un acorde sostenido no se repite al empezar otra frase. Se respetan estrofas, saltos, secciones y anclajes manuales; se ocultan repeticiones redundantes en la lectura.
+- Reproducir, buscar momentos y seguir una sola aparición del acorde actual en la hoja. El desplazamiento manual pausa el seguimiento; **Seguir** lo reanuda.
+- Consultar un banco local de **60 acordes de guitarra**, con posiciones alternativas, dedos y cejillas. Pasa el cursor sobre un acorde o enfócalo con el teclado para ver su diagrama.
+- Corregir letra, acordes y tiempos, colocar un acorde sobre una palabra y recuperar revisiones del historial.
 
-**Seguir** mantiene visible el acorde actual y lo destaca con fondo azul y texto blanco. La hoja se desplaza también horizontalmente si una frase es larga. Al usar la rueda, gestos, barra de scroll o teclas de desplazamiento se pausa el seguimiento; pulsa **Seguir** para volver al acorde. El resaltado sigue activo y se respeta la reducción de movimiento del sistema. Funciona con canciones guardadas, sin reanalizar. Detalles en [docs/chord-follow.md](docs/chord-follow.md).
+El panel **Herramientas** reúne siete tareas:
 
-**Acordes** abre el banco local de guitarra, disponible incluso sin canciones. Incluye 60 acordes mayores, menores, de séptima, séptima mayor y séptima menor, con posiciones alternativas. Busca por cifrado o nombre español (`Cmaj7`, `Sib`, `Re bemol menor`). Los diagramas muestran dedos, cejillas, cuerdas al aire (○) y cuerdas que no se tocan (×), en afinación estándar. Despliega **Acordes de la canción** para ver sus diagramas en orden de aparición; pulsa uno para ampliarlo. La fila comienza plegada para dejar espacio a la letra, y el acorde actual del reproductor también abre su ficha. Los tipos todavía no incluidos muestran «Sin diagrama».
+| Herramienta | Función |
+| --- | --- |
+| Repetir | Bucle A–B para practicar un fragmento. |
+| Tono | Transponer el cifrado y usar cejilla en la hoja, los diagramas y las guías. **No cambia el tono del audio.** |
+| Ritmo | Estimar o introducir BPM, marcarlo con pulsaciones, elegir compás manualmente y alinear el metrónomo con el audio. |
+| Pistas | Separar y mezclar voz, bajo, batería y otros instrumentos durante la reproducción, con un runtime Demucs local opcional. |
+| Revisar | Escuchar y corregir los acordes automáticos de menor confianza con un bucle temporal. |
+| Secciones | Añadir marcas como Intro, Verso o Coro y saltar a ellas. |
+| Exportación | PDF, ChordPro y TXT como guías de lectura; JSON con análisis y ediciones originales. |
 
-Pasa el cursor sobre un acorde de la letra, un instrumental, el reproductor o la secuencia para ver su diagrama de guitarra. También aparece al enfocarlo con el teclado; **Escape** lo cierra. El clic conserva el salto al audio o la apertura del banco. La vista usa las digitaciones locales y se mantiene dentro de la ventana. Detalles en [docs/chord-hover.md](docs/chord-hover.md).
+**Guardar práctica** conserva por canción el bucle, tono, ritmo y secciones. Las exportaciones de guía aplican el tono y la cejilla elegidos; el JSON conserva los datos sin transponer.
 
-El formato es el mismo para todas las canciones, independientemente del número de acordes de cada frase. Se conservan las frases de la transcripción; fragmentos breves consecutivos se unen cuando no hay pausa ni cierre de frase. Un acorde se escribe una sola vez y se entiende que continúa hasta el siguiente cambio: pasar a otro renglón no lo repite. Los renglones permanecen juntos al reducir la ventana; los largos permiten desplazamiento horizontal dentro de la hoja. El TXT conserva la misma agrupación. Se aplica al abrir las canciones existentes, sin analizarlas otra vez ni modificar su letra guardada. La agrupación es por frases; no implica una estimación de compás musical.
+## Separación opcional con Demucs
 
-Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando están disponibles; son aproximadas. El editor permite corregirlas. Se conservan los saltos de línea explícitos dentro del texto, las líneas vacías y los rótulos como `CORO`. Cambiar el texto de una frase reinicia las posiciones manuales de esa frase para evitar anclajes a caracteres equivocados.
+Las descargas públicas **no incluyen Demucs ni sus pesos**: las condiciones de redistribución del modelo HTDemucs no están claras. El código de Demucs y sus pesos tienen condiciones distintas; consulta [THIRD_PARTY.md](THIRD_PARTY.md).
 
-La lectura elimina repeticiones redundantes: `C C Em` pasa a `C Em` cuando los C son contiguos o están separados por hasta 500 ms de evidencia dudosa. Se conservan silencios y retornos como `C Em C`. La hoja, el reproductor, la secuencia y el TXT usan el mismo criterio; el editor y el JSON conservan los intervalos originales. También funciona en canciones guardadas, sin volver a analizarlas. Detalles en [docs/chord-cleanup.md](docs/chord-cleanup.md).
+Si quieres prepararlo para uso local, clona este repositorio, instala Node y [uv](https://docs.astral.sh/uv/getting-started/installation/) y ejecuta explícitamente:
 
-El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
+```sh
+npm ci
+npm run separation:prepare
+```
 
-En **Ajustes → Separar voz antes de analizar** puedes activar la separación local experimental. Demucs separa voz, bajo, batería y otros instrumentos: los acordes se calculan con acompañamiento+bajo y Whisper recibe la voz; el reproductor conserva la mezcla original. Para usarlo en una canción guardada pulsa **Volver a analizar**. La copia Windows preparada incluye el auxiliar CPU y el modelo local; no necesita Python instalado ni conexión durante el análisis.
+Este paso necesita red y descarga Python, Demucs, PyTorch para CPU y el modelo verificado. Después usa **Ajustes → Separar voz antes de analizar → Elegir carpeta** y selecciona `.local/runtime/separator`, o transfiere esa carpeta completa al equipo de destino. El análisis no ejecuta instaladores ni obtiene pesos de internet.
 
-La opción empieza desactivada porque la separación no siempre mejora los acordes: puede eliminar notas del acompañamiento. Puedes volver al análisis directo desactivándola y reanalizando; las revisiones y correcciones se conservan. Las pistas se reutilizan desde una caché verificada por audio/modelo/runtime; cancelar no reemplaza el análisis guardado. Si falta el auxiliar, el modelo está dañado o no hay espacio para separar, se muestra un aviso y se analiza la mezcla original cuando el análisis directo sí puede ejecutarse.
+**Pistas** permite preparar las cuatro fuentes sin cambiar la transcripción ni los acordes. La opción **Separar voz antes de analizar** envía la voz a Whisper y el acompañamiento al detector. Es experimental, empieza desactivada y puede empeorar el resultado. Detalles y comparaciones en [docs/local-separation.md](docs/local-separation.md).
 
-## Herramientas para practicar
+## Límites actuales
 
-Debajo del reproductor, **Herramientas** abre un panel plegado inicialmente. Sus seis pestañas muestran solo los controles de la tarea elegida. Todo funciona localmente.
+- Hasta 2 GiB por archivo y 60 minutos de audio; análisis por CPU.
+- Detección automática de las 12 raíces en mayor/menor; puedes escribir otras etiquetas manualmente. El banco de diagramas también incluye séptimas, maj7 y m7.
+- La transcripción de canto, los tiempos por palabra y los acordes pueden requerir corrección. Falta un corpus independiente anotado para medir la precisión musical; no se promete un porcentaje de acierto.
+- El BPM es una estimación que puede abstenerse. El compás se elige manualmente; agrupar frases no detecta compases.
 
-- **Repetir:** marca A y B en el audio y activa el bucle. El intervalo mínimo es de medio segundo; puedes repetir hasta el final de la canción.
-- **Tono:** cambia el cifrado entre −12 y +12 semitonos, elige bemoles o añade una cejilla. La hoja, los diagramas y las guías exportadas muestran la transposición menos la cejilla. El audio conserva su tono y el editor conserva los acordes originales.
-- **Ritmo:** estima el BPM desde el audio local, escríbelo o márcalo con pulsaciones. Ajusta el compás y fija el primer pulso para alinear la cuadrícula y el metrónomo con el reproductor. El clic sigue los cambios de velocidad y se detiene al pausar. La estimación puede abstenerse si no encuentra un pulso claro; el compás se elige manualmente.
-- **Pistas:** prepara voz, bajo, batería y otros con el separador local, y mezcla sus volúmenes durante la reproducción. Prepararlas no vuelve a transcribir ni cambia el análisis de acordes. El audio original mantiene el reloj; si una pista falla, la reproducción vuelve a la mezcla original. Requiere el auxiliar y modelo Demucs preparados desde disco.
-- **Revisar:** recorre los acordes automáticos de menor confianza, escucha cada fragmento en un bucle temporal y guarda una corrección manual. El bucle de revisión no reemplaza el bucle A–B guardado. La confianza es orientativa, no una medida de exactitud musical.
-- **Secciones:** añade, renombra o elimina marcas como Intro, Verso y Coro. Cada marca permite saltar a su posición; no modifica los saltos ni las frases de la letra.
-- **Exportación:** PDF con tipografía incrustada y paginación, ChordPro con acordes sobre palabras, TXT con la misma lectura limpia y JSON con los datos originales. Las secciones guardadas se incluyen en PDF y ChordPro. Las guías usan el tono y la cejilla elegidos; JSON conserva el análisis y las ediciones sin transponer.
-
-Pulsa **Guardar práctica** para conservar tono, bucle, ritmo y secciones por canción. Salir con cambios pendientes pide confirmación; exportar pide guardarlos primero. Las correcciones de acordes se guardan explícitamente y mantienen el historial.
-
-Las nuevas descargas guardan el título del video junto con su ID. Al terminar el análisis, el título reemplaza el nombre provisional en la biblioteca y las exportaciones; se conserva al reabrir y al analizar sin conexión. Las descargas antiguas sin estos metadatos conservan su nombre, y no se consulta YouTube automáticamente para renombrarlas.
-
-## Alcance de esta primera versión
-
-- Archivos de hasta 2 GiB y audio de hasta 60 minutos.
-- Detección automática de las 12 raíces en mayor/menor, más abstención; permite editar otras etiquetas.
-- Análisis por CPU. La GPU no es un requisito ni está habilitada en esta entrega.
-- El detector es experimental: pasó señales controladas y una regresión parcial sobre una grabación con armonía indicada por el usuario. Falta un corpus independiente de canciones anotadas; no se afirma una precisión porcentual en canciones reales. No estima automáticamente el compás. Detalles en [docs/harmony-v2.md](docs/harmony-v2.md).
-- Se probó el ejecutable en Windows. Hay código y matriz de compilación para Linux x64 y macOS Intel/Apple Silicon; esas compilaciones no se han ejecutado en este equipo Windows. Los paquetes Unix preparados desde FFmpeg del sistema pueden necesitar sus bibliotecas compartidas y no se consideran distribuciones autónomas certificadas.
-
-El empaquetador genera una carpeta portable en Windows, un archivo `tar.gz` en Linux y un `.app` dentro de un `tar.gz` en macOS. Los archivos tar conservan los permisos de ejecución en transferencias y en los artefactos de CI. El programa busca primero herramientas junto al ejecutable y después en los recursos del bundle; vuelve a localizar las rutas guardadas que dejaron de existir al mover el paquete.
+La biblioteca y las revisiones se guardan en el directorio de datos del usuario, separadas del programa. Se trabaja sobre una copia administrada del audio; los archivos originales no se modifican. Puedes eliminar una canción y su historial desde la aplicación.
 
 ## Desarrollar
 
-Requiere Rust estable, Node 22.19 o posterior, FFmpeg/ffprobe, Deno y los requisitos nativos de Tauri. En Linux se usan las dependencias de WebKitGTK 4.1; en macOS, Xcode Command Line Tools y CMake. El script de preparación compila Whisper CPU estático en macOS/Linux; Windows usa los binarios oficiales de whisper.cpp b5907.
+Tauri 2 + Rust, con interfaz React/TypeScript. Requiere **Node 22.19 o posterior**, Rust estable, FFmpeg/ffprobe y los [requisitos nativos de Tauri](https://v2.tauri.app/start/prerequisites/). Para compilar Whisper en Linux/macOS se necesita CMake. El script actual de preparación también exige Deno instalado y obtiene yt-dlp, aunque YouTube sea opcional al usar la aplicación.
 
-```text
+```sh
 npm ci
 npm run runtime:prepare -- --model small
 npm run desktop
 ```
 
-Para preparar también el separador local, ejecuta explícitamente `npm run separation:prepare` antes de empaquetar. Requiere `uv` y descarga Python standalone, Demucs/PyTorch CPU y el modelo fijo HTDemucs con verificación SHA-256 en `.local/runtime/separator/`. La selección **Elegir carpeta** de Ajustes permite usar un entorno ya preparado desde disco. El análisis no instala dependencias ni obtiene pesos de internet. El empaquetador incluye el entorno si está preparado; las condiciones de los pesos se documentan por separado en [THIRD_PARTY.md](THIRD_PARTY.md).
+`runtime:prepare` es una preparación explícita con red; descarga herramientas y el modelo, comprueba hashes y guarda su inventario en `.local/runtime/manifest.json`. La aplicación no lo ejecuta. También puedes aportar herramientas y modelos desde disco.
 
-El script de preparación necesita red explícitamente para obtener herramientas, avisos y opcionalmente el modelo. Registra versiones y SHA-256 en `.local/runtime/manifest.json`; verifica el SHA-256 conocido del modelo small. También puedes proporcionar herramientas y modelos locales desde Ajustes. Para preparar un equipo sin internet, transfiere previamente herramientas, dependencias del sistema y modelos.
+Para comprobar el proyecto:
 
-## Comprobar y compilar
-
-```text
-cargo test -p mis-acordes-core
+```sh
 npm test
 npm run test:packaging
-npm run build
-cargo build -p mis-acordes --release --locked
-node scripts/package-portable.mjs
+cargo test -p mis-acordes-core
 ```
 
-`npm run desktop:release` compila toda la aplicación y actualiza la misma carpeta `release/win32-x64/` en Windows (una carpeta por plataforma/arquitectura). Integra los cambios de las sesiones del proyecto antes de generar la entrega. No se admiten variantes por funcionalidad. Cierra la aplicación antes de actualizar el ejecutable; si está abierto, se debe cerrar en lugar de crear otra release.
+Para compilar la entrega integrada y preparar su archivo público:
 
-La compilación directa usa recursos empaquetados y no depende de Vite al ejecutar. `npm run desktop:build` usa el CLI Tauri. La configuración del instalador Windows utiliza el instalador **offline** de WebView2; la carpeta portable necesita que WebView2 ya esté instalado. El instalador completo y la firma pública no se han publicado.
+```sh
+npm run desktop:release
+node scripts/package-public.mjs
+```
 
-Para las integraciones FFmpeg reales, define `MIS_ACORDES_TEST_RUNTIME` con la ruta absoluta de `.local/runtime` y ejecuta `cargo test -p mis-acordes-core --test native_pipeline -- --ignored`. `npm run verify:e2e` verifica el ejecutable real Windows mediante CDP en un perfil/biblioteca aislados; no simula el backend. Los diálogos nativos de selección/guardado se ejercitan mediante sus rutas IPC, no mediante clics físicos del sistema operativo.
+La primera orden actualiza la única carpeta `release/<plataforma>-<arquitectura>/`; cierra la aplicación antes de reemplazarla. La segunda prepara el archivo público con Whisper y small, excluyendo las herramientas externas y Demucs. No se crean variantes por funcionalidad.
 
-`node scripts/verify-chord-bank.mjs` verifica el banco en el ejecutable Windows: búsqueda, posiciones, teclado, diagramas de una canción real de prueba, tamaño de ventana y ausencia de solicitudes externas. Usa una biblioteca aislada y guarda evidencia en `test-results/`.
+La verificación nativa Windows se ejecuta con `node scripts/verify-native.mjs` y `node scripts/verify-chord-bank.mjs`; `node scripts/verify-practice.mjs` comprueba las herramientas de práctica. Usan bibliotecas aisladas. Detalles en [docs/verification.md](docs/verification.md).
 
-`node scripts/verify-practice.mjs` comprueba las siete herramientas con audio generado, reproducción real, separación local y exportaciones, en otra biblioteca aislada. Usa el runtime de desarrollo salvo que se indique `MIS_ACORDES_VERIFY_BUNDLED=1` para comprobar los recursos junto a la release. Los informes y capturas se guardan en `test-results/practice-*`.
+Código: `crates/core/` contiene el análisis y la biblioteca; `src-tauri/`, la integración de escritorio; `src/`, la interfaz; `scripts/`, preparación, empaquetado y comprobaciones. Las reglas de lectura se explican en [limpieza de acordes](docs/chord-cleanup.md), [seguimiento](docs/chord-follow.md) y [diagramas al pasar el cursor](docs/chord-hover.md).
 
-CLI del mismo núcleo: `cargo run -p mis-acordes-core --bin mis-acordes-cli -- doctor`. Comandos: `import`, `analyze-file`, `analyze`, `youtube`, `list`, `show`, `export` y `settings`. Parámetros globales: `--data-dir RUTA` y `--runtime RUTA`.
+## Licencia
 
-Arquitectura: `crates/core/` (análisis, procesos y SQLite), `src-tauri/` (IPC y ventana), `src/` (interfaz), `scripts/` (preparación y comprobaciones). Diseño y plan en `docs/superpowers/`.
-
-## Datos y privacidad
-
-Los originales se copian a la biblioteca y nunca se modifican. SQLite guarda documentos JSON y revisiones en transacciones; el audio se procesa con archivos temporales. Cancelar detiene el grupo de procesos; un reinicio deja el trabajo disponible para reintentar. FFmpeg/ffprobe solo admiten protocolos de archivo y tubería al preparar medios locales. El frontend no tiene un ejecutor de shell genérico.
-
-La importación de modelos valida su cabecera; el small conocido debe coincidir además con su SHA-256. Otros modelos se prueban con Whisper antes de reemplazar un archivo instalado. La recuperación limpia únicamente temporales dentro del directorio administrado, conservando originales y revisiones.
-
-Sin un modelo de letra válido, se conservan los acordes y se muestra un aviso. Los resultados automáticos de canto y armonía pueden necesitar corrección manual.
-
-Consulta [THIRD_PARTY.md](THIRD_PARTY.md) para herramientas, pesos y condiciones de redistribución.
+El código propio se distribuye bajo [MIT](LICENSE). Whisper y su modelo small también usan MIT. Las dependencias, herramientas, fuentes y modelos conservan sus propias licencias y avisos; consulta [THIRD_PARTY.md](THIRD_PARTY.md) antes de redistribuirlos.

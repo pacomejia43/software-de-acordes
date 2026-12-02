@@ -175,6 +175,10 @@ for (const [name, url] of [
     `https://raw.githubusercontent.com/ggml-org/whisper.cpp/${whisperRelease}/LICENSE`,
   ],
   [
+    "OpenAI-Whisper-MIT.txt",
+    "https://raw.githubusercontent.com/openai/whisper/main/LICENSE",
+  ],
+  [
     "yt-dlp-UNLICENSE.txt",
     "https://raw.githubusercontent.com/yt-dlp/yt-dlp/master/LICENSE",
   ],

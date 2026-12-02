@@ -1,30 +1,68 @@
 name: Desktop native builds
-on: [push, pull_request, workflow_dispatch]
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: ${{ matrix.platform }}-${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
+        include:
+          - os: windows-2025
+            platform: win32
+            arch: x64
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+          - os: macos-15
+            platform: darwin
+            arch: arm64
+          - os: macos-15-intel
+            platform: darwin
+            arch: x64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - uses: denoland/setup-deno@v2
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+      - uses: denoland/setup-deno@v2.0.5
         with:
           deno-version: v2.x
       - name: Linux dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update; sudo apt-get install -y build-essential cmake ffmpeg libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf
+        run: |
+          sudo apt-get update
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          sudo apt-get install -y build-essential cmake ffmpeg libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - name: macOS dependencies
         if: runner.os == 'macOS'
         run: brew install ffmpeg cmake
@@ -37,24 +75,65 @@ jobs:
           $ffmpegBin = (Get-ChildItem '.local/ffmpeg' -Filter ffmpeg.exe -Recurse | Select-Object -First 1).Directory.FullName
           $ffmpegBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: npm ci
-      - run: node scripts/prepare-runtime.mjs
+      - name: Prepare local CPU tools and Whisper model
+        run: node scripts/prepare-runtime.mjs --model small
       - run: npm test
       - run: npm run test:packaging
       - run: npm run build
       - run: cargo test --workspace --locked
-      - run: cargo build -p mis-acordes --release --locked
       - name: Actual FFmpeg integration
         run: |
           $env:MIS_ACORDES_TEST_RUNTIME = Join-Path $PWD '.local/runtime'
-          cargo test -p mis-acordes-core --test native_pipeline -- --ignored
-      - run: node scripts/package-portable.mjs --without-model
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
+          cargo test -p mis-acordes-core --test native_pipeline --locked -- --ignored
+      - run: npm run desktop:release
+      - name: Create public archive
+        run: node scripts/package-public.mjs
+      - name: Checksums
+        run: |
+          $files = Get-ChildItem '.local/publish' -File | Where-Object { $_.Extension -in '.zip', '.gz' }
+          $lines = $files | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+          $lines | Set-Content -Encoding utf8 -Path '.local/publish/SHA256SUMS-${{ matrix.platform }}-${{ matrix.arch }}.txt'
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: mis-acordes-${{ matrix.os }}
-          path: release/win32-x64/
-      - uses: actions/upload-artifact@v4
-        if: runner.os != 'Windows'
+          name: mis-acordes-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            .local/publish/*.zip
+            .local/publish/*.tar.gz
+            .local/publish/SHA256SUMS-*.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
         with:
-          name: mis-acordes-${{ matrix.os }}
-          path: release/*.tar.gz
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: mis-acordes-*
+          path: artifacts
+          merge-multiple: true
+      - name: Publish tested archives
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $checksums = Get-ChildItem 'artifacts/SHA256SUMS-*.txt' | Sort-Object Name | Get-Content
+          $checksums | Set-Content -Encoding utf8 'artifacts/SHA256SUMS.txt'
+          $assets = Get-ChildItem artifacts -File | Where-Object { $_.Extension -in '.zip', '.gz' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object FullName
+          gh release view $env:RELEASE_TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG @assets --clobber
+          } else {
+            gh release create $env:RELEASE_TAG @assets --verify-tag --title "Mis Acordes $env:RELEASE_TAG" --notes-file 'docs/releases/v0.1.0.md'
+          }

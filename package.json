@@ -7,11 +7,12 @@
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "tsc -b && vite build",
     "test": "vitest run",
-    "test:packaging": "node --test scripts/portable-layout.test.mjs scripts/package-portable.test.mjs",
+    "test:packaging": "node --test scripts/portable-layout.test.mjs scripts/package-portable.test.mjs scripts/package-public.test.mjs",
     "tauri": "tauri",
     "desktop": "tauri dev",
     "desktop:build": "tauri build --no-bundle",
     "desktop:release": "npm run build && cargo build -p mis-acordes --release --locked && node scripts/package-portable.mjs",
+    "release:archive": "node scripts/package-public.mjs",
     "runtime:prepare": "node scripts/prepare-runtime.mjs",
     "separation:prepare": "node scripts/prepare-separator.mjs",
     "verify:e2e": "node scripts/verify-native.mjs"
