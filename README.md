@@ -22,6 +22,10 @@ Las posiciones automáticas usan tiempos estimados de palabras de Whisper cuando
 
 El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habilita las descargas y pega la URL de un video individual. Solo esta descarga necesita red; los análisis posteriores son locales. Los modelos pueden importarse desde disco en Ajustes, en formato GGML de whisper.cpp (`.bin`, no `.pt`/GGUF). No se descargan modelos automáticamente.
 
+En **Ajustes → Separar voz antes de analizar** puedes activar la separación local experimental. Demucs separa voz, bajo, batería y otros instrumentos: los acordes se calculan con acompañamiento+bajo y Whisper recibe la voz; el reproductor conserva la mezcla original. Para usarlo en una canción guardada pulsa **Volver a analizar**. La copia Windows preparada incluye el auxiliar CPU y el modelo local; no necesita Python instalado ni conexión durante el análisis.
+
+La opción empieza desactivada porque la separación no siempre mejora los acordes: puede eliminar notas del acompañamiento. Puedes volver al análisis directo desactivándola y reanalizando; las revisiones y correcciones se conservan. Las pistas se reutilizan desde una caché verificada por audio/modelo/runtime; cancelar no reemplaza el análisis guardado. Si falta el auxiliar, el modelo está dañado o no hay espacio para separar, se muestra un aviso y se analiza la mezcla original cuando el análisis directo sí puede ejecutarse.
+
 Las nuevas descargas guardan el título del video junto con su ID. Al terminar el análisis, el título reemplaza el nombre provisional en la biblioteca y las exportaciones; se conserva al reabrir y al analizar sin conexión. Las descargas antiguas sin estos metadatos conservan su nombre, y no se consulta YouTube automáticamente para renombrarlas.
 
 ## Alcance de esta primera versión
@@ -43,6 +47,8 @@ npm ci
 npm run runtime:prepare -- --model small
 npm run desktop
 ```
+
+Para preparar también el separador local, ejecuta explícitamente `npm run separation:prepare` antes de empaquetar. Requiere `uv` y descarga Python standalone, Demucs/PyTorch CPU y el modelo fijo HTDemucs con verificación SHA-256 en `.local/runtime/separator/`. La selección **Elegir carpeta** de Ajustes permite usar un entorno ya preparado desde disco. El análisis no instala dependencias ni obtiene pesos de internet. El empaquetador incluye el entorno si está preparado; las condiciones de los pesos se documentan por separado en [THIRD_PARTY.md](THIRD_PARTY.md).
 
 El script de preparación necesita red explícitamente para obtener herramientas, avisos y opcionalmente el modelo. Registra versiones y SHA-256 en `.local/runtime/manifest.json`; verifica el SHA-256 conocido del modelo small. También puedes proporcionar herramientas y modelos locales desde Ajustes. Para preparar un equipo sin internet, transfiere previamente herramientas, dependencias del sistema y modelos.
 

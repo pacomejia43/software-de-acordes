@@ -1,4 +1,4 @@
-use crate::{chords, lyrics, media};
+use crate::{chords, lyrics, media, separation};
 use crate::{model::*, store::Store};
 use anyhow::{Context, Result};
 use std::{
@@ -63,6 +63,12 @@ impl Service {
                     settings.model_path = path.to_string_lossy().into_owned();
                     break;
                 }
+            }
+        }
+        if settings.separator_path.is_empty() || !Path::new(&settings.separator_path).is_dir() {
+            let bundled = runtime.join("separator");
+            if bundled.join("manifest.json").is_file() {
+                settings.separator_path = bundled.to_string_lossy().into_owned();
             }
         }
         store.save_settings(&settings)?;
@@ -203,6 +209,37 @@ impl Service {
                 work.path(),
                 &job.cancel,
             )?;
+            let wav = hound::WavReader::open(&playback)?;
+            let duration_ms = (wav.duration() as u64 * 1000 / wav.spec().sample_rate as u64).max(1);
+            drop(wav);
+            let mut warnings = vec![];
+            let mut separated = None;
+            let mut separation_info =
+                serde_json::json!({"enabled":settings.separate_sources,"used":false});
+            if settings.separate_sources {
+                emit(
+                    "separating",
+                    0.20,
+                    "Separando voz y acompañamiento · CPU local",
+                );
+                match separation::prepare(
+                    Path::new(&settings.separator_path),
+                    &playback,
+                    &self.store.root.join("cache/separation"),
+                    settings.threads,
+                    &job.cancel,
+                ) {
+                    Ok(stems) => {
+                        separation_info = stems.metadata.clone();
+                        separated = Some(stems);
+                    }
+                    Err(error) => {
+                        check()?;
+                        warnings.push(format!("No se pudo usar la separación local; se analizó la mezcla original: {error:#}"));
+                        separation_info["fallback_reason"] = error.to_string().into();
+                    }
+                }
+            }
             emit(
                 "preparing",
                 0.24,
@@ -210,16 +247,16 @@ impl Service {
             );
             media::convert(
                 Path::new(&settings.ffmpeg_path),
-                &source,
+                separated
+                    .as_ref()
+                    .map(|s| s.harmonic.as_path())
+                    .unwrap_or(&source),
                 &harmony,
                 22050,
                 1,
                 work.path(),
                 &job.cancel,
             )?;
-            let wav = hound::WavReader::open(&playback)?;
-            let duration_ms = (wav.duration() as u64 * 1000 / wav.spec().sample_rate as u64).max(1);
-            let mut warnings = vec![];
             emit(
                 "analyzing",
                 0.35,
@@ -256,7 +293,10 @@ impl Service {
                     lyrics::validate_model(Path::new(&settings.model_path))?;
                     media::convert(
                         Path::new(&settings.ffmpeg_path),
-                        &source,
+                        separated
+                            .as_ref()
+                            .map(|s| s.vocals.as_path())
+                            .unwrap_or(&source),
                         &speech,
                         16000,
                         1,
@@ -293,11 +333,11 @@ impl Service {
                 0.94,
                 "Guardando el resultado en la biblioteca local",
             );
-            let waveform = waveform(&harmony, &job.cancel)?;
+            let waveform = waveform(&playback, &job.cancel)?;
             let hash = std::fs::read_to_string(dir.join("source.sha256")).unwrap_or_default();
             check()?;
             std::fs::rename(&playback, dir.join("playback.wav"))?;
-            self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"youtube":youtube,"waveform":waveform,"experimental":true})})
+            self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"youtube":youtube,"waveform":waveform,"separation":separation_info,"experimental":true})})
         })();
         match &result {
             Ok(song) => emit(
@@ -490,9 +530,20 @@ impl Service {
                 .map(|e| e.to_string())
                 .unwrap_or_else(|| "GGML local · procesamiento por CPU".into()),
         };
+        let separation_result = separation::validate_runtime(Path::new(&settings.separator_path));
+        let separation = ToolStatus {
+            name: "Separación de voz".into(),
+            path: settings.separator_path,
+            available: separation_result.is_ok(),
+            detail: separation_result
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| "Modelo local listo · CPU".into()),
+        };
         Ok(Diagnostics {
             tools,
             model,
+            separation,
             data_dir: self.store.root.to_string_lossy().into_owned(),
             recovery_notice: self.recovery_notice.clone(),
         })
@@ -542,7 +593,16 @@ fn recover_interrupted(store: &Store, pending: &Path) -> Option<String> {
         for (root, prefix) in [
             (&store.root, ".import-"),
             (&store.root.join("models"), ".model-import-"),
+            (&store.root.join("cache/separation"), ".separation-"),
         ] {
+            if !root.exists() {
+                continue;
+            }
+            anyhow::ensure!(
+                root.canonicalize()?.starts_with(store.root.canonicalize()?)
+                    && !std::fs::symlink_metadata(root)?.file_type().is_symlink(),
+                "El directorio de recuperación está fuera de la biblioteca."
+            );
             for entry in std::fs::read_dir(root)? {
                 let entry = entry?;
                 if entry.file_name().to_string_lossy().starts_with(prefix)
@@ -594,7 +654,7 @@ fn remove_owned_directory(root: &Path, target: &Path) -> Result<()> {
 fn waveform(path: &Path, cancel: &AtomicBool) -> Result<Vec<f32>> {
     anyhow::ensure!(!cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
     let mut wav = hound::WavReader::open(path)?;
-    let total = wav.duration() as usize;
+    let total = wav.len() as usize;
     let mut out = vec![0.0f32; 320];
     for (i, sample) in wav.samples::<i16>().enumerate() {
         if i % 4096 == 0 {
@@ -609,4 +669,42 @@ fn waveform(path: &Path, cancel: &AtomicBool) -> Result<Vec<f32>> {
         *value = (*value / peak).sqrt();
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod waveform_tests {
+    #[test]
+    fn mono_and_stereo_waveforms_follow_the_same_playback_timeline() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut results = Vec::new();
+        for channels in [1, 2] {
+            let path = dir.path().join(format!("{channels}.wav"));
+            let mut wav = hound::WavWriter::create(
+                &path,
+                hound::WavSpec {
+                    channels,
+                    sample_rate: 44100,
+                    bits_per_sample: 16,
+                    sample_format: hound::SampleFormat::Int,
+                },
+            )
+            .unwrap();
+            for frame in 0..640 {
+                for _ in 0..channels {
+                    wav.write_sample(if frame == 80 || frame == 400 {
+                        12000i16
+                    } else {
+                        0
+                    })
+                    .unwrap();
+                }
+            }
+            wav.finalize().unwrap();
+            results
+                .push(super::waveform(&path, &std::sync::atomic::AtomicBool::new(false)).unwrap());
+        }
+        assert_eq!(results[0], results[1]);
+        assert_eq!(results[1][40], 1.0);
+        assert_eq!(results[1][200], 1.0);
+    }
 }

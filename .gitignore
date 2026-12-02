@@ -13,3 +13,5 @@ Thumbs.db
 src-tauri/gen/
 graphify-out/.*
 graphify-out/cache/
+graphify-out/memory/
+__pycache__/

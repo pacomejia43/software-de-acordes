@@ -14,6 +14,8 @@ pub struct Settings {
     pub whisper_path: String,
     pub ytdlp_path: String,
     pub deno_path: String,
+    pub separate_sources: bool,
+    pub separator_path: String,
     pub threads: usize,
 }
 
@@ -28,6 +30,8 @@ impl Default for Settings {
             whisper_path: String::new(),
             ytdlp_path: String::new(),
             deno_path: String::new(),
+            separate_sources: false,
+            separator_path: String::new(),
             threads: 8,
         }
     }
@@ -123,6 +127,7 @@ pub struct ToolStatus {
 pub struct Diagnostics {
     pub tools: Vec<ToolStatus>,
     pub model: ToolStatus,
+    pub separation: ToolStatus,
     pub data_dir: String,
     pub recovery_notice: Option<String>,
 }

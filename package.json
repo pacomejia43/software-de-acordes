@@ -13,6 +13,7 @@
     "desktop:build": "tauri build --no-bundle",
     "desktop:release": "npm run build && cargo build -p mis-acordes --release --locked && node scripts/package-portable.mjs",
     "runtime:prepare": "node scripts/prepare-runtime.mjs",
+    "separation:prepare": "node scripts/prepare-separator.mjs",
     "verify:e2e": "node scripts/verify-native.mjs"
   },
   "dependencies": {

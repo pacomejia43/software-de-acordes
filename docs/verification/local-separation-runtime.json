@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-01",
+  "passed": true,
+  "pythonContractTests": 9,
+  "rustRegularTests": 35,
+  "actualSeparationTests": 3,
+  "runtimeTestCommand": "cargo test -p mis-acordes-core --test separation --locked --quiet -- --ignored --test-threads=1",
+  "runtimeTestResult": "3 passed; 0 failed; 0 ignored; 5 filtered out",
+  "runtimeTestLog": "D:\\mis-acordes\\.local\\separation-runtime-tests.log",
+  "runtimeTests": [
+    "Real separation, aligned cache reuse, corrupt-cache regeneration, missing-runtime fallback and preservation of edits",
+    "Cancellation after actual worker startup, termination under five seconds, unchanged saved analysis and no partial cache",
+    "One second of actual separated stereo silence preserves timeline and abstains from inventing chords"
+  ],
+  "pythonChecks": [
+    "Changed-file checksum rejection",
+    "Network connection methods blocked",
+    "Aligned four-stem PCM16 output and relative volumes",
+    "Unaligned and nonfinite output rejection",
+    "Untrusted model rejection",
+    "Private verified snapshot survives source replacement",
+    "One-hour range coverage with bounded chunk spans",
+    "WAV export only reads bounded slices",
+    "OS peak memory measurement"
+  ],
+  "review": {
+    "freshReadOnlyReviewer": true,
+    "findingsResolved": 4,
+    "importantIssuesRemainingInRecheck": 0
+  },
+  "limitations": [
+    "Full one-hour inference was not run; chunk bounds were unit tested and a real 60-second sample crossed an outer boundary",
+    "Runtime and native integration executed on Windows; Linux and macOS were not executed on this host",
+    "Musical accuracy improvement was not demonstrated; default remains disabled"
+  ]
+}

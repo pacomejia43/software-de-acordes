@@ -53,6 +53,19 @@ export function SettingsDialog({
       notify(String(e), true);
     }
   };
+  const chooseSeparator = async () => {
+    try {
+      const path = await open({
+        title: "Carpeta del separador local",
+        directory: true,
+        multiple: false,
+      });
+      if (path && !Array.isArray(path))
+        setDraft((previous) => ({ ...previous, separator_path: path }));
+    } catch (e) {
+      notify(String(e), true);
+    }
+  };
   const persist = async () => {
     try {
       setBusy(true);
@@ -104,6 +117,52 @@ export function SettingsDialog({
               Deshabilita las descargas de YouTube. El análisis siempre es
               local.
             </p>
+          </section>
+          <section className="setting-section">
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={draft.separate_sources}
+                onChange={(e) =>
+                  setDraft({ ...draft, separate_sources: e.target.checked })
+                }
+              />{" "}
+              Separar voz antes de analizar
+            </label>
+            <p className="setting-note">
+              Experimental: acordes desde el acompañamiento y letra desde la
+              voz. Tarda más; todo se procesa en tu equipo.
+            </p>
+            <div className="model-status">
+              <span
+                className={`tool-dot ${diagnostics.separation.available ? "available" : ""}`}
+              >
+                {diagnostics.separation.available ? (
+                  <Check size={18} />
+                ) : (
+                  <Info size={18} />
+                )}
+              </span>
+              <div>
+                <strong>
+                  {diagnostics.separation.available
+                    ? "Separador local listo"
+                    : "Falta preparar el separador"}
+                </strong>
+                <small>
+                  {diagnostics.separation.available
+                    ? "Por CPU · sin conexión"
+                    : "El análisis directo sigue disponible"}
+                </small>
+              </div>
+              <button
+                className="button"
+                disabled={busy}
+                onClick={() => void chooseSeparator()}
+              >
+                <FolderOpen size={18} /> Elegir carpeta
+              </button>
+            </div>
           </section>
           <section className="setting-section">
             <h3>Transcripción</h3>

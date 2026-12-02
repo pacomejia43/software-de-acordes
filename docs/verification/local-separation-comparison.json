@@ -1,0 +1,131 @@
+{
+  "note": "Only synthetic has full time annotation; recording-intro only has user-confirmed initial order. Coverage is not accuracy.",
+  "results": [
+    {
+      "name": "synthetic-triads",
+      "original": {
+        "stableFirst12s": ["C", "Am", "F", "G"],
+        "identifiedMs": 12000,
+        "durationMs": 12000,
+        "intervals": 4,
+        "syntheticWeightedRecall": 0.9665833333333333,
+        "seconds": 1.6101304
+      },
+      "accompanimentBass": {
+        "stableFirst12s": ["C", "Am", "F", "G"],
+        "identifiedMs": 12000,
+        "durationMs": 12000,
+        "intervals": 4,
+        "syntheticWeightedRecall": 0.9665833333333333,
+        "seconds": 17.7870457
+      },
+      "instrumental": {
+        "stableFirst12s": ["C", "Am", "F", "G"],
+        "identifiedMs": 12000,
+        "durationMs": 12000,
+        "intervals": 4,
+        "syntheticWeightedRecall": 0.9665833333333333,
+        "secondsAfterSeparation": 0.9219268999999986
+      },
+      "separation": {
+        "cache_hit": false,
+        "cache_key": "3bf25ed67ea2e998f20818cbe69cf1b37039143cb5c338c99530f4bb662efe6e",
+        "chord_input": "other+bass",
+        "enabled": true,
+        "engine": "htdemucs-4.1.0-cpu-v2",
+        "lyric_input": "vocals",
+        "model_sha256": "d9fa14133cfcc034a6758923bb3a8ca9f8dfd0b582134643bbf83f72c17576dd",
+        "offline": true,
+        "peak_memory_bytes": 1375731712,
+        "runtime_sha256": "19dc8ca01c29665bca9b0f3db0f544ba6858865a6e6c4faef4c93474829774c9",
+        "separation_seconds": 12.547,
+        "used": true
+      }
+    },
+    {
+      "name": "recording-intro",
+      "original": {
+        "stableFirst12s": ["F", "Fm", "C", "Em", "F", "Fm"],
+        "identifiedMs": 55914,
+        "durationMs": 60000,
+        "intervals": 44,
+        "userConfirmedOrder": ["F", "Fm", "C", "Em", "F", "Fm"],
+        "userConfirmedOrderMatches": true,
+        "seconds": 2.716280400000003
+      },
+      "accompanimentBass": {
+        "stableFirst12s": ["F", "Fm", "C", "Em", "Fm"],
+        "identifiedMs": 53592,
+        "durationMs": 60000,
+        "intervals": 39,
+        "userConfirmedOrder": ["F", "Fm", "C", "Em", "F", "Fm"],
+        "userConfirmedOrderMatches": false,
+        "seconds": 69.4143334
+      },
+      "instrumental": {
+        "stableFirst12s": ["F", "Fm", "C", "Em", "Fm"],
+        "identifiedMs": 53128,
+        "durationMs": 60000,
+        "intervals": 38,
+        "userConfirmedOrder": ["F", "Fm", "C", "Em", "F", "Fm"],
+        "userConfirmedOrderMatches": false,
+        "secondsAfterSeparation": 6.1961821999999955
+      },
+      "separation": {
+        "cache_hit": false,
+        "cache_key": "0d2b15b246db4063fee8ef8e11ad9d3f6c8a88a9421c562381a3fcc4a6b1c330",
+        "chord_input": "other+bass",
+        "enabled": true,
+        "engine": "htdemucs-4.1.0-cpu-v2",
+        "lyric_input": "vocals",
+        "model_sha256": "d9fa14133cfcc034a6758923bb3a8ca9f8dfd0b582134643bbf83f72c17576dd",
+        "offline": true,
+        "peak_memory_bytes": 1442545664,
+        "runtime_sha256": "19dc8ca01c29665bca9b0f3db0f544ba6858865a6e6c4faef4c93474829774c9",
+        "separation_seconds": 54.313,
+        "used": true
+      }
+    },
+    {
+      "name": "recording-vocals",
+      "original": {
+        "stableFirst12s": ["G#", "Gm", "A#"],
+        "identifiedMs": 22756,
+        "durationMs": 30000,
+        "intervals": 34,
+        "seconds": 2.3538935000000056
+      },
+      "accompanimentBass": {
+        "stableFirst12s": ["G#", "D#", "G", "Cm", "A#", "G#"],
+        "identifiedMs": 27307,
+        "durationMs": 30000,
+        "intervals": 21,
+        "seconds": 27.350498399999996
+      },
+      "instrumental": {
+        "stableFirst12s": ["G#", "D#", "Gm", "A#"],
+        "identifiedMs": 22571,
+        "durationMs": 30000,
+        "intervals": 30,
+        "secondsAfterSeparation": 1.5815181000000158
+      },
+      "separation": {
+        "cache_hit": false,
+        "cache_key": "0c853d87f69e530ca1ce441fe868c24a52b77abf9e2ecd730a891f2141cb0fd8",
+        "chord_input": "other+bass",
+        "enabled": true,
+        "engine": "htdemucs-4.1.0-cpu-v2",
+        "lyric_input": "vocals",
+        "model_sha256": "d9fa14133cfcc034a6758923bb3a8ca9f8dfd0b582134643bbf83f72c17576dd",
+        "offline": true,
+        "peak_memory_bytes": 1437687808,
+        "runtime_sha256": "19dc8ca01c29665bca9b0f3db0f544ba6858865a6e6c4faef4c93474829774c9",
+        "separation_seconds": 18.547,
+        "used": true
+      }
+    }
+  ],
+  "output": "D:\\mis-acordes\\test-results\\separation-1796184813859",
+  "completed": true,
+  "accuracyImprovementDemonstrated": false
+}

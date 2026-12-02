@@ -89,6 +89,13 @@ try {
       ({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args),
       { command, args },
     );
+  const waitForIdle = async (timeout = 15000) => {
+    const deadline = Date.now() + timeout;
+    while ((await invoke("get_bootstrap")).current_job) {
+      assert(Date.now() < deadline, "El análisis nativo no terminó a tiempo");
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
   let bootstrap = await invoke("get_bootstrap");
   assert.equal(bootstrap.songs.length, 0);
   assert.equal(bootstrap.settings.offline, true);
@@ -537,17 +544,86 @@ try {
     })
     .waitFor({ timeout: 60000 });
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-  await page.waitForFunction(
-    async () =>
-      !(await window.__TAURI_INTERNALS__.invoke("get_bootstrap")).current_job,
-    null,
-    { timeout: 15000 },
-  );
+  await waitForIdle();
   const afterCancel = await invoke("get_song", { id: spanish.id });
   assert.equal(afterCancel.revision, transcript.revision);
   check(
     "Native UI cancels a running Whisper process and preserves saved analysis",
   );
+  await page
+    .getByRole("button", { name: "Abrir ajustes", exact: true })
+    .click();
+  await page.getByText("Separador local listo", { exact: true }).waitFor();
+  await page
+    .getByRole("checkbox", { name: "Separar voz antes de analizar" })
+    .check();
+  await page.screenshot({
+    path: path.join(output, "10-separation-settings.png"),
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Guardar", exact: true })
+    .click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page
+    .getByRole("button", { name: "Volver a analizar", exact: true })
+    .click();
+  await page
+    .getByText("Separando voz y acompañamiento · CPU local", { exact: true })
+    .waitFor();
+  await waitForIdle(120000);
+  const isolatedVoice = await invoke("get_song", { id: spanish.id });
+  assert.equal(
+    isolatedVoice.analysis.separation.used,
+    true,
+    JSON.stringify(isolatedVoice.warnings),
+  );
+  assert.equal(isolatedVoice.analysis.separation.offline, true);
+  assert.equal(isolatedVoice.analysis.separation.lyric_input, "vocals");
+  assert.equal(isolatedVoice.analysis.separation.chord_input, "other+bass");
+  assert.deepEqual(
+    isolatedVoice.analysis.waveform,
+    transcript.analysis.waveform,
+  );
+  assert(isolatedVoice.lyrics.some((l) => l.words.length > 0));
+  await page.screenshot({
+    path: path.join(output, "09-separated-analysis.png"),
+  });
+  check(
+    "Settings enables actual offline separation with vocal Whisper input and accompaniment/bass chords",
+    isolatedVoice.analysis.separation,
+  );
+  await page
+    .getByRole("button", { name: "Volver a analizar", exact: true })
+    .click();
+  await waitForIdle(90000);
+  const reusedStems = await invoke("get_song", { id: spanish.id });
+  assert.equal(reusedStems.analysis.separation.cache_hit, true);
+  check("Native reanalysis reuses locally validated stems");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  const beforeSeparationCancel = await invoke("get_song", { id: song.id });
+  await page
+    .getByRole("button", { name: "Volver a analizar", exact: true })
+    .click();
+  await page
+    .getByText("Separando voz y acompañamiento · CPU local", { exact: true })
+    .waitFor();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await waitForIdle(10000);
+  const afterSeparationCancel = await invoke("get_song", { id: song.id });
+  assert.equal(afterSeparationCancel.revision, beforeSeparationCancel.revision);
+  assert.deepEqual(afterSeparationCancel.edits, beforeSeparationCancel.edits);
+  check(
+    "Native cancellation stops separation and preserves saved analysis and corrections",
+  );
+  bootstrap = await invoke("get_bootstrap");
+  await invoke("save_settings", {
+    settings: { ...bootstrap.settings, separate_sources: false },
+  });
   if (process.env.MIS_ACORDES_TEST_SONG) {
     const recording = await invoke("import_file", {
       path: process.env.MIS_ACORDES_TEST_SONG,

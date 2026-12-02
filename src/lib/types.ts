@@ -55,6 +55,8 @@ export interface Settings {
   whisper_path: string;
   ytdlp_path: string;
   deno_path: string;
+  separate_sources: boolean;
+  separator_path: string;
   threads: number;
 }
 export interface ToolStatus {
@@ -66,6 +68,7 @@ export interface ToolStatus {
 export interface Diagnostics {
   tools: ToolStatus[];
   model: ToolStatus;
+  separation: ToolStatus;
   data_dir: string;
   recovery_notice: string | null;
 }

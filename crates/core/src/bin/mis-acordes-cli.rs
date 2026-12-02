@@ -44,7 +44,7 @@ fn run() -> Result<()> {
         "analyze"=>{let job=service.begin_job(argument(1)?)?;serde_json::to_value(service.run_job(&job.job_id,!args.iter().any(|a|a=="--no-lyrics"),&print_progress)?)?},
         "settings"=>{
             let mut settings=service.store.settings()?;
-            let mut i=1;while i<args.len(){let value=args.get(i+1).context("Falta el valor del ajuste.")?;match args[i].as_str(){"--model"=>settings.model_path=value.into(),"--language"=>settings.language=value.into(),"--threads"=>settings.threads=value.parse()?,_=>anyhow::bail!("Ajuste desconocido: {}",args[i])};i+=2;}
+            let mut i=1;while i<args.len(){let value=args.get(i+1).context("Falta el valor del ajuste.")?;match args[i].as_str(){"--model"=>settings.model_path=value.into(),"--language"=>settings.language=value.into(),"--threads"=>settings.threads=value.parse()?,"--separate"=>settings.separate_sources=value.parse()?,"--separator"=>settings.separator_path=value.into(),_=>anyhow::bail!("Ajuste desconocido: {}",args[i])};i+=2;}
             service.store.save_settings(&settings)?;serde_json::to_value(settings)?
         },
         "export"=>{service.store.export(argument(1)?,argument(2)?,&PathBuf::from(argument(3)?))?;serde_json::json!({"exported":argument(3)?})},
