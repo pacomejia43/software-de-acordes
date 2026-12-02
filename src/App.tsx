@@ -20,6 +20,8 @@ import type { Bootstrap, Progress, SongDocument } from "./lib/types";
 import { SongWorkspace } from "./components/SongWorkspace";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ChordBankDialog } from "./components/ChordBankDialog";
+import { mergeSong } from "./lib/songMerge";
+import { DiscardChangesDialog } from "./components/DiscardChangesDialog";
 
 export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null);
@@ -38,14 +40,44 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const dirty = useRef(false);
+  const [discardQuestion, setDiscardQuestion] = useState<{
+    answer: (discard: boolean) => void;
+  } | null>(null);
+  const discardPending = useRef<Promise<boolean> | null>(null);
+  const confirmDiscard = useCallback(() => {
+    if (!dirty.current) return Promise.resolve(true);
+    if (discardPending.current) return discardPending.current;
+    const question = new Promise<boolean>((resolve) => {
+      setDiscardQuestion({
+        answer: (discard) => {
+          discardPending.current = null;
+          setDiscardQuestion(null);
+          resolve(discard);
+        },
+      });
+    });
+    discardPending.current = question;
+    return question;
+  }, []);
+  const ensureCloseGuard = useRef<(() => Promise<void>) | null>(null);
   const completed = useRef(new Set<string>());
+  const removed = useRef(new Set<string>());
   const notify = useCallback(
     (message: string, error = false) => setToast({ message, error }),
     [],
   );
   const refresh = useCallback(async () => {
+    await ensureCloseGuard.current?.();
     const next = await api.bootstrap();
-    setData(next);
+    setData((current) => ({
+      ...next,
+      songs: next.songs
+        .filter((s) => !removed.current.has(s.id))
+        .map((s) => {
+          const old = current?.songs.find((prior) => prior.id === s.id);
+          return old ? mergeSong(old, s) : s;
+        }),
+    }));
     setJob(
       next.current_job && !isFinished(next.current_job.stage)
         ? next.current_job
@@ -55,8 +87,49 @@ export default function App() {
     return next;
   }, []);
   useEffect(() => {
-    void refresh().catch((e) => setStartupError(String(e)));
-  }, [refresh]);
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    if (isTauri()) {
+      let registration: Promise<void> | undefined;
+      let answering = false;
+      ensureCloseGuard.current = () =>
+        (registration ??= api
+          .closeRequested(() => {
+            if (!alive || answering) return;
+            answering = true;
+            void confirmDiscard()
+              .then((allow) => {
+                if (!alive) return;
+                answering = false;
+                return api.answerCloseRequest(allow);
+              })
+              .catch((error) => {
+                if (alive) notify(String(error), true);
+              });
+          })
+          .then((dispose) => {
+            if (!alive) return dispose();
+            unlisten = dispose;
+            return api.registerCloseGuard();
+          })
+          .catch((error) => {
+            unlisten?.();
+            unlisten = undefined;
+            registration = undefined;
+            throw error;
+          }));
+    }
+    void (async () => {
+      await ensureCloseGuard.current?.();
+      if (alive) await refresh();
+    })().catch((e) => {
+      if (alive) setStartupError(String(e));
+    });
+    return () => {
+      alive = false;
+      unlisten?.();
+    };
+  }, [confirmDiscard, notify, refresh]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), toast.error ? 10000 : 4500);
@@ -79,7 +152,7 @@ export default function App() {
                 ? "Análisis cancelado."
                 : p.stage === "completed_with_warnings"
                   ? "Análisis guardado con avisos."
-                  : "Análisis terminado.",
+                  : p.message || "Análisis terminado.",
             p.stage === "failed",
           );
           void refresh().catch((e) => notify(String(e), true));
@@ -95,16 +168,15 @@ export default function App() {
       unlisten?.();
     };
   }, [notify, refresh]);
-  const navigate = useCallback((id: string | null) => {
-    if (
-      dirty.current &&
-      !window.confirm("Hay cambios sin guardar. ¿Quieres descartarlos?")
-    )
-      return false;
-    dirty.current = false;
-    setSelected(id);
-    return true;
-  }, []);
+  const navigate = useCallback(
+    async (id: string | null) => {
+      if (!(await confirmDiscard())) return false;
+      dirty.current = false;
+      setSelected(id);
+      return true;
+    },
+    [confirmDiscard],
+  );
   const importPath = useCallback(
     async (path?: string) => {
       if (busy) return;
@@ -115,11 +187,7 @@ export default function App() {
         );
         return;
       }
-      if (
-        dirty.current &&
-        !window.confirm("Hay cambios sin guardar. ¿Quieres descartarlos?")
-      )
-        return;
+      if (!(await confirmDiscard())) return;
       try {
         const chosen =
           path ??
@@ -162,7 +230,7 @@ export default function App() {
         setBusy(false);
       }
     },
-    [busy, notify, refresh],
+    [busy, notify, refresh, confirmDiscard],
   );
   useEffect(() => {
     if (!isTauri()) return;
@@ -199,11 +267,7 @@ export default function App() {
   };
   const importYoutube = async () => {
     if (!data || busy) return;
-    if (
-      dirty.current &&
-      !window.confirm("Hay cambios sin guardar. ¿Quieres descartarlos?")
-    )
-      return;
+    if (!(await confirmDiscard())) return;
     try {
       setBusy(true);
       const song = await api.importYoutube(youtubeUrl);
@@ -391,7 +455,7 @@ export default function App() {
                   ? {
                       ...current,
                       songs: current.songs.map((s) =>
-                        s.id === saved.id ? saved : s,
+                        s.id === saved.id ? mergeSong(s, saved) : s,
                       ),
                     }
                   : current,
@@ -406,6 +470,7 @@ export default function App() {
             onOpenChords={(label) => setChordBank({ label })}
             onDelete={async () => {
               const warning = await api.deleteSong(song.id, song.revision);
+              removed.current.add(song.id);
               dirty.current = false;
               setData((current) =>
                 current
@@ -417,6 +482,10 @@ export default function App() {
               );
               setSelected((current) => (current === song.id ? null : current));
               notify(warning ?? "Canción eliminada.", !!warning);
+            }}
+            onPrepareStems={async () => {
+              const queued = await api.prepareStems(song.id);
+              if (!completed.current.has(queued.job_id)) setJob(queued);
             }}
           />
         ) : (
@@ -470,6 +539,9 @@ export default function App() {
           }}
           notify={notify}
         />
+      )}
+      {discardQuestion && (
+        <DiscardChangesDialog onAnswer={discardQuestion.answer} />
       )}
       {chordBank && (
         <ChordBankDialog

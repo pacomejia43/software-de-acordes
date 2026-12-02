@@ -45,6 +45,38 @@ export interface SongDocument {
   edits: Edits;
   warnings: string[];
   analysis: Record<string, unknown>;
+  practice?: PracticeSettings;
+  practice_revision?: number;
+}
+export interface SongMarker {
+  id: string;
+  start_ms: number;
+  title: string;
+}
+export interface PracticeSettings {
+  transpose: number;
+  capo: number;
+  prefer_flats: boolean;
+  bpm: number | null;
+  beats_per_bar: number;
+  beat_unit: number;
+  beat_offset_ms: number;
+  show_grid: boolean;
+  metronome_enabled: boolean;
+  loop_start_ms: number | null;
+  loop_end_ms: number | null;
+  loop_enabled: boolean;
+  markers: SongMarker[];
+}
+export interface TempoEstimate {
+  bpm: number | null;
+  confidence: number;
+  beat_offset_ms: number;
+}
+export type StemName = "vocals" | "bass" | "drums" | "other";
+export interface StemTrack {
+  name: StemName;
+  src: string;
 }
 export interface Settings {
   offline: boolean;

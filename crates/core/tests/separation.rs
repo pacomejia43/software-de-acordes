@@ -121,6 +121,13 @@ fn real_separation_is_cached_and_missing_runtime_falls_back_without_losing_edits
     let job = service.begin_job(&song.id).unwrap();
     let cached = service.run_job(&job.job_id, false, &|_| {}).unwrap();
     assert_eq!(cached.analysis["separation"]["cache_hit"], true);
+    assert_eq!(service.stem_tracks(&song.id).unwrap().len(), 4);
+    let job = service.begin_job(&song.id).unwrap();
+    let prepared = service.run_stem_job(&job.job_id, &|_| {}).unwrap();
+    assert_eq!(
+        prepared.analysis["separation"]["practice"]["cache_hit"],
+        true
+    );
     let key = cached.analysis["separation"]["cache_key"].as_str().unwrap();
     std::fs::write(
         dir.path()
@@ -133,6 +140,15 @@ fn real_separation_is_cached_and_missing_runtime_falls_back_without_losing_edits
     let job = service.begin_job(&song.id).unwrap();
     let repaired = service.run_job(&job.job_id, false, &|_| {}).unwrap();
     assert_eq!(repaired.analysis["separation"]["cache_hit"], false);
+    assert_eq!(
+        repaired.analysis["separation"]["practice"]["report_sha256"],
+        repaired.analysis["separation"]["report_sha256"]
+    );
+    assert_eq!(
+        repaired.analysis["separation"]["practice"]["preparation_id"],
+        prepared.analysis["separation"]["practice"]["preparation_id"]
+    );
+    assert_eq!(service.stem_tracks(&song.id).unwrap().len(), 4);
     assert!(repaired.warnings.is_empty(), "{:?}", repaired.warnings);
     let mut edits = cached.edits.clone();
     let mut chords = cached.chords.clone();
@@ -153,6 +169,7 @@ fn real_separation_is_cached_and_missing_runtime_falls_back_without_losing_edits
     assert_eq!(fallback.analysis["separation"]["used"], false);
     assert!(fallback.warnings.iter().any(|w| w.contains("separación")));
     assert_eq!(fallback.effective_chords()[0].label, "Cmaj7");
+    assert_eq!(service.stem_tracks(&song.id).unwrap().len(), 4);
 }
 
 #[test]

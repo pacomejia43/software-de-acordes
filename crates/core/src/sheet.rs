@@ -90,24 +90,24 @@ pub fn resolve_anchor(chord: &ChordSegment, lyrics: &[LyricSegment]) -> Option<L
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum RowKind {
+pub(crate) enum RowKind {
     Lyric,
     Section,
     Blank,
 }
 
-struct Word {
-    text: String,
+pub(crate) struct Word {
+    pub text: String,
     start_ms: u64,
     end_ms: u64,
-    chords: Vec<usize>,
+    pub chords: Vec<usize>,
 }
 
-struct Row {
-    text: String,
-    kind: RowKind,
-    words: Vec<Word>,
-    start_ms: u64,
+pub(crate) struct Row {
+    pub text: String,
+    pub kind: RowKind,
+    pub words: Vec<Word>,
+    pub start_ms: u64,
     end_ms: u64,
 }
 
@@ -218,11 +218,16 @@ fn chord_rows(lyrics: &[LyricSegment], anchors: &[Option<LyricAnchor>]) -> Vec<R
     phrases
 }
 
-pub fn render(song: &SongDocument) -> String {
+pub(crate) struct ReadingSheet {
+    pub rows: Vec<Row>,
+    pub chords: Vec<ChordSegment>,
+    pub instrumental: Vec<usize>,
+}
+
+pub(crate) fn reading_sheet(song: &SongDocument) -> ReadingSheet {
     let lyrics = song.effective_lyrics();
-    let display = crate::chord_display::readable_chords(song.effective_chords());
-    let chords = display.as_slice();
-    let representatives = crate::chord_display::chord_representatives(chords);
+    let chords = crate::chord_display::readable_chords(song.effective_chords());
+    let representatives = crate::chord_display::chord_representatives(&chords);
     let anchors: Vec<_> = chords
         .iter()
         .enumerate()
@@ -234,8 +239,27 @@ pub fn render(song: &SongDocument) -> String {
             }
         })
         .collect();
+    let instrumental = chords
+        .iter()
+        .enumerate()
+        .filter(|(i, c)| representatives[*i] == *i && anchors[*i].is_none() && c.label != "N")
+        .map(|(i, _)| i)
+        .collect();
+    ReadingSheet {
+        rows: chord_rows(lyrics, &anchors),
+        chords,
+        instrumental,
+    }
+}
+
+pub fn render(song: &SongDocument) -> String {
+    let ReadingSheet {
+        rows,
+        chords,
+        instrumental,
+    } = reading_sheet(song);
     let mut out = String::new();
-    for row in chord_rows(lyrics, &anchors) {
+    for row in rows {
         if row.kind == RowKind::Blank {
             out.push('\n');
             continue;
@@ -265,16 +289,10 @@ pub fn render(song: &SongDocument) -> String {
         out.push_str(bottom.trim_end());
         out.push_str("\n\n");
     }
-    let instrumental: Vec<_> = chords
-        .iter()
-        .zip(&anchors)
-        .enumerate()
-        .filter(|(i, (c, a))| representatives[*i] == *i && a.is_none() && c.label != "N")
-        .map(|(_, item)| item)
-        .collect();
     if !instrumental.is_empty() {
         out.push_str("[Instrumental / sin letra]\n");
-        for (c, _) in instrumental {
+        for index in instrumental {
+            let c = &chords[index];
             out.push_str(&format!(
                 "[{}] {}\n",
                 crate::store::timestamp(c.start_ms),

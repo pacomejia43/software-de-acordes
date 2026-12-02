@@ -96,6 +96,54 @@ pub struct SongDocument {
     pub edits: Edits,
     pub warnings: Vec<String>,
     pub analysis: serde_json::Value,
+    #[serde(default)]
+    pub practice: PracticeSettings,
+    #[serde(default)]
+    pub practice_revision: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SongMarker {
+    pub id: String,
+    pub start_ms: u64,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct PracticeSettings {
+    pub transpose: i8,
+    pub capo: u8,
+    pub prefer_flats: bool,
+    pub bpm: Option<f64>,
+    pub beats_per_bar: u8,
+    pub beat_unit: u8,
+    pub beat_offset_ms: u64,
+    pub show_grid: bool,
+    pub metronome_enabled: bool,
+    pub loop_start_ms: Option<u64>,
+    pub loop_end_ms: Option<u64>,
+    pub loop_enabled: bool,
+    pub markers: Vec<SongMarker>,
+}
+impl Default for PracticeSettings {
+    fn default() -> Self {
+        Self {
+            transpose: 0,
+            capo: 0,
+            prefer_flats: false,
+            bpm: None,
+            beats_per_bar: 4,
+            beat_unit: 4,
+            beat_offset_ms: 0,
+            show_grid: true,
+            metronome_enabled: false,
+            loop_start_ms: None,
+            loop_end_ms: None,
+            loop_enabled: false,
+            markers: vec![],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

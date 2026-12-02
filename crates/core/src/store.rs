@@ -83,6 +83,8 @@ impl Store {
             edits: Edits::default(),
             warnings: vec![],
             analysis: serde_json::json!({}),
+            practice: PracticeSettings::default(),
+            practice_revision: 0,
         };
         if let Some(prepared) = prepared {
             std::fs::rename(prepared, self.song_dir(&song.id)?)?;
@@ -229,6 +231,55 @@ impl Store {
         })
     }
 
+    pub fn save_practice(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        settings: PracticeSettings,
+    ) -> Result<SongDocument> {
+        self.song_dir(id)?;
+        let mut conn = self.connection()?;
+        let tx = conn.transaction()?;
+        let json: String =
+            tx.query_row("SELECT document FROM songs WHERE id=?1", [id], |r| r.get(0))?;
+        let mut song: SongDocument = serde_json::from_str(&json)?;
+        anyhow::ensure!(
+            song.revision == expected_revision,
+            "La canción cambió. Vuelve a abrirla antes de guardar la práctica."
+        );
+        crate::practice::validate(&settings, song.duration_ms)?;
+        song.practice = settings;
+        song.practice_revision = song
+            .practice_revision
+            .checked_add(1)
+            .context("Hay demasiadas revisiones de práctica.")?;
+        tx.execute(
+            "UPDATE songs SET document=?1 WHERE id=?2",
+            params![serde_json::to_string(&song)?, id],
+        )?;
+        tx.commit()?;
+        Ok(song)
+    }
+
+    pub fn save_stem_info(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        metadata: serde_json::Value,
+    ) -> Result<SongDocument> {
+        self.update(id, Some(expected_revision), |song| {
+            anyhow::ensure!(
+                metadata.is_object(),
+                "Los metadatos de pistas no son válidos."
+            );
+            if !song.analysis["separation"].is_object() {
+                song.analysis["separation"] = serde_json::json!({});
+            }
+            song.analysis["separation"]["practice"] = metadata;
+            Ok(())
+        })
+    }
+
     pub fn save_analysis(&self, id: &str, result: AnalysisResult) -> Result<SongDocument> {
         validate_segments(result.duration_ms, &result.lyrics, &result.chords)?;
         self.update(id, None, |song| {
@@ -239,6 +290,7 @@ impl Store {
                 }
             }
             if song.duration_ms != 0 && song.duration_ms != result.duration_ms {
+                crate::practice::fit_duration(&mut song.practice,result.duration_ms);
                 song.edits = Edits::default();
                 song.warnings = vec!["La duración cambió; las correcciones anteriores se conservan en el historial de revisiones.".into()];
             } else { song.warnings.clear(); }
@@ -316,7 +368,9 @@ impl Store {
         let song = self.load_song(id)?;
         let bytes = match format {
             "json" => serde_json::to_vec_pretty(&song)?,
-            "txt" => export_text(&song).into_bytes(),
+            "txt" => export_text(&crate::notation::display_song(&song)).into_bytes(),
+            "pdf" => crate::exports::pdf(&song)?,
+            "chordpro" => crate::exports::chordpro(&song).into_bytes(),
             _ => anyhow::bail!("El formato no es válido."),
         };
         let parent = destination.parent().context("El destino no es válido.")?;
@@ -336,36 +390,11 @@ pub fn export_text(song: &SongDocument) -> String {
             crate::sheet::render(song)
         );
     }
-    let mut out = format!(
-        "{}\nGuía automática de acompañamiento · Mis Acordes\n\n",
-        song.title
-    );
-    for chord in song.effective_chords() {
-        let text = song
-            .effective_lyrics()
-            .iter()
-            .filter(|l| l.start_ms < chord.end_ms && l.end_ms > chord.start_ms)
-            .map(|l| l.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ");
-        out.push_str(&format!(
-            "[{} – {}] {}\n{}\n\n",
-            timestamp(chord.start_ms),
-            timestamp(chord.end_ms),
-            chord.label,
-            if text.is_empty() {
-                "[instrumental / sin letra]"
-            } else {
-                &text
-            }
-        ));
-    }
-    if song.effective_chords().is_empty() {
-        for lyric in song.effective_lyrics() {
-            out.push_str(&format!("[{}] {}\n", timestamp(lyric.start_ms), lyric.text));
-        }
-    }
-    out
+    format!(
+        "{}\nGuía automática de acompañamiento · Mis Acordes\n\n{}",
+        song.title,
+        crate::sheet::render(song)
+    )
 }
 
 pub fn timestamp(ms: u64) -> String {

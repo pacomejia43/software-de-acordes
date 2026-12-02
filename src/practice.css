@@ -1,0 +1,167 @@
+.practice-tools {
+  flex: 0 0 auto;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.practice-tools > summary {
+  padding: 9px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.practice-tools > summary:hover {
+  background: var(--hover);
+}
+
+.practice-pending {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.practice-body {
+  padding: 0 16px 10px;
+}
+
+.practice-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.practice-tabs > button {
+  padding: 6px 10px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.practice-tabs > button:hover {
+  background: var(--hover);
+}
+
+.practice-tabs > button[aria-selected="true"] {
+  color: var(--blue);
+  border-bottom-color: currentColor;
+  background: #f1f5fb;
+  font-weight: 600;
+}
+
+.practice-controls {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+}
+
+.practice-controls > button {
+  justify-self: start;
+}
+
+.practice-row,
+.practice-save,
+.practice-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.practice-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.practice-row input:is([type="number"], [type="text"]),
+.practice-row select {
+  max-width: 100%;
+  min-height: 33px;
+  padding: 4px 7px;
+  border: 1px solid #cbd0d8;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+}
+
+.practice-row input[type="number"] {
+  width: 85px;
+}
+
+.practice-row input[type="text"] {
+  width: clamp(100px, 23vw, 220px);
+}
+
+.practice-note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.practice-row output,
+.practice-timestamp,
+.practice-tracks output {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.practice-save {
+  margin-top: 10px;
+}
+
+.practice-tools .field-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.practice-list {
+  display: grid;
+  gap: 4px;
+  max-height: 138px;
+  margin: 0;
+  overflow: auto;
+  padding: 2px 3px 2px 2px;
+  list-style: none;
+}
+
+.practice-list .practice-row {
+  padding-top: 4px;
+}
+
+.practice-marker {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.practice-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 6px 18px;
+}
+
+.practice-tracks label {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 45px;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.practice-tracks input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.practice-tracks output {
+  text-align: end;
+  white-space: nowrap;
+}

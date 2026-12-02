@@ -1,10 +1,28 @@
 use mis_acordes_core::{model::*, service::Service};
 use serde::Serialize;
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 use tauri::{Emitter, Manager, State};
 
 type AppService = Arc<Service>;
+type CloseGuard = Mutex<ClosePhase>;
 type Reply<T> = Result<T, String>;
+const CLOSE_REQUESTED: &str = "close-requested";
+#[cfg(target_os = "macos")]
+const QUIT_MENU_ID: &str = "quit-with-confirmation";
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum ClosePhase {
+    #[default]
+    Starting,
+    Ready,
+    Confirming,
+    Closing,
+    Exiting,
+}
+
 fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -49,6 +67,63 @@ fn get_song(id: String, service: State<'_, AppService>) -> Reply<SongDocument> {
     service.store.load_song(&id).map_err(error)
 }
 #[tauri::command]
+fn save_practice(
+    id: String,
+    expected_revision: u64,
+    settings: PracticeSettings,
+    service: State<'_, AppService>,
+) -> Reply<SongDocument> {
+    service
+        .store
+        .save_practice(&id, expected_revision, settings)
+        .map_err(error)
+}
+#[tauri::command]
+async fn estimate_tempo(
+    id: String,
+    service: State<'_, AppService>,
+) -> Reply<mis_acordes_core::tempo::TempoEstimate> {
+    let service = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || service.estimate_tempo(&id).map_err(error))
+        .await
+        .map_err(error)?
+}
+#[tauri::command]
+fn prepare_stems(
+    id: String,
+    app: tauri::AppHandle,
+    service: State<'_, AppService>,
+) -> Reply<Progress> {
+    let queued = begin_job(&app, &service, &id)?;
+    let worker = service.inner().clone();
+    let job = queued.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = worker.run_stem_job(&job.job_id, &|p| {
+            let _ = app.emit("analysis-progress", p);
+        });
+    });
+    Ok(queued)
+}
+#[tauri::command]
+async fn get_stem_tracks(
+    id: String,
+    app: tauri::AppHandle,
+    service: State<'_, AppService>,
+) -> Reply<Vec<mis_acordes_core::separation::StemTrack>> {
+    let service = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let tracks = service.stem_tracks(&id).map_err(error)?;
+        for track in &tracks {
+            app.asset_protocol_scope()
+                .allow_file(&track.path)
+                .map_err(error)?;
+        }
+        Ok(tracks)
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
 async fn delete_song(
     id: String,
     expected_revision: u64,
@@ -68,7 +143,7 @@ fn start_analysis(
     app: tauri::AppHandle,
     service: State<'_, AppService>,
 ) -> Reply<Progress> {
-    let queued = service.begin_job(&id).map_err(error)?;
+    let queued = begin_job(&app, &service, &id)?;
     let worker = service.inner().clone();
     let job = queued.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -78,6 +153,54 @@ fn start_analysis(
     });
     Ok(queued)
 }
+
+fn begin_job(app: &tauri::AppHandle, service: &Service, id: &str) -> Reply<Progress> {
+    let guard = app.state::<CloseGuard>();
+    let phase = guard.lock().map_err(error)?;
+    if matches!(*phase, ClosePhase::Closing | ClosePhase::Exiting) {
+        return Err("La aplicación se está cerrando.".into());
+    }
+    service.begin_job(id).map_err(error)
+}
+
+#[tauri::command]
+fn register_close_guard(app: tauri::AppHandle, guard: State<'_, CloseGuard>) -> Reply<()> {
+    let mut phase = guard.lock().map_err(error)?;
+    match *phase {
+        ClosePhase::Starting => *phase = ClosePhase::Ready,
+        ClosePhase::Confirming => {
+            // A webview reload can remove the listener while a close is requested.
+            drop(phase);
+            app.emit_to("main", CLOSE_REQUESTED, ()).map_err(error)?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn answer_close_request(
+    allow: bool,
+    app: tauri::AppHandle,
+    guard: State<'_, CloseGuard>,
+    service: State<'_, AppService>,
+) -> Reply<()> {
+    let mut phase = guard.lock().map_err(error)?;
+    if *phase != ClosePhase::Confirming {
+        return Ok(());
+    }
+    *phase = if allow {
+        ClosePhase::Closing
+    } else {
+        ClosePhase::Ready
+    };
+    drop(phase);
+    if allow {
+        close_when_idle(app, service.inner().clone());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn cancel_analysis(job_id: String, service: State<'_, AppService>) -> Reply<()> {
     service.cancel(&job_id).map_err(error)
@@ -164,8 +287,18 @@ async fn export_song(
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(guarded_macos_menu)
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == QUIT_MENU_ID {
+                request_close(app);
+            }
+        });
+    builder
         .plugin(tauri_plugin_dialog::init())
+        .manage(CloseGuard::default())
         .setup(|app| {
             let root = std::env::var_os("MIS_ACORDES_DATA_DIR")
                 .map(PathBuf::from)
@@ -198,6 +331,10 @@ pub fn run() {
             import_file,
             import_youtube,
             get_song,
+            save_practice,
+            estimate_tempo,
+            prepare_stems,
+            get_stem_tracks,
             delete_song,
             start_analysis,
             cancel_analysis,
@@ -207,14 +344,14 @@ pub fn run() {
             save_settings,
             import_model,
             get_audio_path,
-            export_song
+            export_song,
+            register_close_guard,
+            answer_close_request
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let service = window.state::<AppService>();
-                if service.current_job().ok().flatten().is_some() {
+                if request_close(window.app_handle()) {
                     api.prevent_close();
-                    close_when_idle(window.app_handle().clone(), service.inner().clone());
                 }
             }
         })
@@ -222,21 +359,67 @@ pub fn run() {
         .expect("No se pudo iniciar Mis Acordes")
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { api, .. } = event {
-                let service = app.state::<AppService>();
-                if service.current_job().ok().flatten().is_some() {
+                if request_close(app) {
                     api.prevent_exit();
-                    close_when_idle(app.clone(), service.inner().clone());
                 }
             }
         });
 }
 
+#[cfg(target_os = "macos")]
+fn guarded_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.first() {
+        // Tauri's default app submenu ends with Cocoa's direct terminate action.
+        if let Some(quit) = app_menu.items()?.last() {
+            app_menu.remove(quit)?;
+        }
+        app_menu.append(&MenuItem::with_id(
+            app,
+            QUIT_MENU_ID,
+            "Salir de Mis Acordes",
+            true,
+            Some("Cmd+Q"),
+        )?)?;
+    }
+    Ok(menu)
+}
+
+fn request_close(app: &tauri::AppHandle) -> bool {
+    let guard = app.state::<CloseGuard>();
+    let mut phase = guard.lock().expect("close guard");
+    match *phase {
+        ClosePhase::Starting | ClosePhase::Ready => {
+            if *phase == ClosePhase::Ready && app.get_webview_window("main").is_some() {
+                *phase = ClosePhase::Confirming;
+                drop(phase);
+                if app.emit_to("main", CLOSE_REQUESTED, ()).is_err() {
+                    let mut phase = guard.lock().expect("close guard");
+                    if *phase == ClosePhase::Confirming {
+                        *phase = ClosePhase::Ready;
+                    }
+                }
+            } else {
+                *phase = ClosePhase::Closing;
+                drop(phase);
+                close_when_idle(app.clone(), app.state::<AppService>().inner().clone());
+            }
+        }
+        ClosePhase::Confirming | ClosePhase::Closing => {}
+        ClosePhase::Exiting => return false,
+    }
+    true
+}
+
 fn close_when_idle(app: tauri::AppHandle, service: AppService) {
-    service.cancel_all();
     std::thread::spawn(move || {
+        service.cancel_all();
         while service.current_job().ok().flatten().is_some() {
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
+        *app.state::<CloseGuard>().lock().expect("close guard") = ClosePhase::Exiting;
         app.exit(0);
     });
 }

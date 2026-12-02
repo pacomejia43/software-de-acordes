@@ -1,8 +1,8 @@
-use crate::{chords, lyrics, media, separation};
+use crate::{chords, lyrics, media, separation, tempo};
 use crate::{model::*, store::Store};
 use anyhow::{Context, Result};
 use std::{
-    fs::OpenOptions,
+    fs::{self, OpenOptions},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -110,45 +110,172 @@ impl Service {
         Ok(progress)
     }
 
+    fn claim_job(&self, job_id: &str) -> Result<ActiveJob> {
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|_| anyhow::anyhow!("No se pudo abrir el trabajo."))?;
+        let job = active
+            .as_mut()
+            .filter(|job| job.progress.job_id == job_id && job.progress.stage == "queued")
+            .context("El trabajo ya se abrió o dejó de estar activo.")?;
+        job.progress.stage = "preparing".into();
+        Ok(job.clone())
+    }
+
+    fn emit_progress(
+        &self,
+        job: &ActiveJob,
+        stage: &str,
+        fraction: f32,
+        message: &str,
+        callback: &dyn Fn(Progress),
+    ) {
+        let progress = Progress {
+            job_id: job.progress.job_id.clone(),
+            song_id: job.progress.song_id.clone(),
+            stage: stage.into(),
+            fraction,
+            message: message.into(),
+        };
+        if let Ok(mut active) = self.active.lock() {
+            if let Some(current) = active.as_mut() {
+                if current.progress.job_id == progress.job_id {
+                    current.progress = progress.clone();
+                }
+            }
+        }
+        callback(progress);
+    }
+
+    fn local_playback(&self, song: &SongDocument) -> Result<PathBuf> {
+        anyhow::ensure!(
+            song.audio_path.is_some(),
+            "Analiza la canción para preparar su audio local."
+        );
+        let song_dir = self.store.song_dir(&song.id)?;
+        let playback = self
+            .store
+            .root
+            .canonicalize()?
+            .join("songs")
+            .join(
+                song_dir
+                    .file_name()
+                    .context("La canción no tiene una carpeta válida.")?,
+            )
+            .join("playback.wav");
+        anyhow::ensure!(
+            playback
+                .canonicalize()
+                .context("No se encontró el audio local.")?
+                == playback
+                && playback.is_file(),
+            "El audio local está enlazado fuera de su carpeta."
+        );
+        Ok(playback)
+    }
+
+    fn separation_cache_dir(&self, create: bool) -> Result<PathBuf> {
+        let mut directory = self.store.root.canonicalize()?;
+        for name in ["cache", "separation"] {
+            directory.push(name);
+            if create {
+                match fs::create_dir(&directory) {
+                    Ok(()) => (),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            anyhow::ensure!(
+                directory
+                    .canonicalize()
+                    .context("No se encuentra la caché local de pistas.")?
+                    == directory
+                    && directory.is_dir(),
+                "La caché de pistas está enlazada fuera de la biblioteca."
+            );
+        }
+        Ok(directory)
+    }
+
+    pub fn estimate_tempo(&self, id: &str) -> Result<tempo::TempoEstimate> {
+        let song = self.store.load_song(id)?;
+        tempo::estimate(&self.local_playback(&song)?)
+    }
+
+    pub fn stem_tracks(&self, id: &str) -> Result<Vec<separation::StemTrack>> {
+        let song = self.store.load_song(id)?;
+        let separation = &song.analysis["separation"];
+        let identity = separation.get("practice").unwrap_or(separation);
+        anyhow::ensure!(
+            identity.get("cache_key").is_some(),
+            "Las pistas aún no están preparadas para este audio."
+        );
+        separation::playback_tracks(
+            &self.local_playback(&song)?,
+            &self.separation_cache_dir(false)?,
+            identity,
+        )
+    }
+
+    pub fn run_stem_job(&self, job_id: &str, callback: &dyn Fn(Progress)) -> Result<SongDocument> {
+        let job = self.claim_job(job_id)?;
+        let _release = JobRelease {
+            service: self,
+            id: job_id.into(),
+        };
+        let emit = |stage: &str, fraction: f32, message: &str| {
+            self.emit_progress(&job, stage, fraction, message, callback);
+        };
+        let result = (|| {
+            job.check_cancelled()?;
+            let song = self.store.load_song(&job.progress.song_id)?;
+            let playback = self.local_playback(&song)?;
+            let settings = self.store.settings()?;
+            emit(
+                "separating",
+                0.20,
+                "Preparando las cuatro pistas · CPU local",
+            );
+            job.check_cancelled()?;
+            let prepared = separation::prepare(
+                Path::new(&settings.separator_path),
+                &playback,
+                &self.separation_cache_dir(true)?,
+                settings.threads,
+                &job.cancel,
+            )?;
+            emit("saving", 0.94, "Guardando las pistas preparadas");
+            job.check_cancelled()?;
+            self.store.save_stem_info(
+                &song.id,
+                song.revision,
+                practice_stem_metadata(prepared.metadata, Some(job_id)),
+            )
+        })();
+        match &result {
+            Ok(_) => emit("completed", 1.0, "Pistas locales listas"),
+            Err(error) => emit(job.failure_stage(), 0.0, &format!("{error:#}")),
+        }
+        result
+    }
+
     pub fn run_job(
         &self,
         job_id: &str,
         with_lyrics: bool,
         callback: &dyn Fn(Progress),
     ) -> Result<SongDocument> {
-        let job = self
-            .active
-            .lock()
-            .map_err(|_| anyhow::anyhow!("No se pudo abrir el trabajo."))?
-            .as_ref()
-            .filter(|j| j.progress.job_id == job_id)
-            .cloned()
-            .context("El trabajo ya no está activo.")?;
+        let job = self.claim_job(job_id)?;
         let _release = JobRelease {
             service: self,
             id: job_id.into(),
         };
         let emit = |stage: &str, fraction: f32, message: &str| {
-            let p = Progress {
-                job_id: job_id.into(),
-                song_id: job.progress.song_id.clone(),
-                stage: stage.into(),
-                fraction,
-                message: message.into(),
-            };
-            if let Ok(mut active) = self.active.lock() {
-                if let Some(j) = active.as_mut() {
-                    if j.progress.job_id == job_id {
-                        j.progress = p.clone();
-                    }
-                }
-            }
-            callback(p);
+            self.emit_progress(&job, stage, fraction, message, callback);
         };
-        let check = || -> Result<()> {
-            anyhow::ensure!(!job.cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
-            Ok(())
-        };
+        let check = || job.check_cancelled();
         let result = (|| {
             check()?;
             let song = self.store.load_song(&job.progress.song_id)?;
@@ -222,13 +349,15 @@ impl Service {
                     0.20,
                     "Separando voz y acompañamiento · CPU local",
                 );
-                match separation::prepare(
-                    Path::new(&settings.separator_path),
-                    &playback,
-                    &self.store.root.join("cache/separation"),
-                    settings.threads,
-                    &job.cancel,
-                ) {
+                match self.separation_cache_dir(true).and_then(|cache| {
+                    separation::prepare(
+                        Path::new(&settings.separator_path),
+                        &playback,
+                        &cache,
+                        settings.threads,
+                        &job.cancel,
+                    )
+                }) {
                     Ok(stems) => {
                         separation_info = stems.metadata.clone();
                         separated = Some(stems);
@@ -335,6 +464,36 @@ impl Service {
             );
             let waveform = waveform(&playback, &job.cancel)?;
             let hash = std::fs::read_to_string(dir.join("source.sha256")).unwrap_or_default();
+            if let Some(practice) = song.analysis.pointer("/separation/practice") {
+                if let Some(prepared_hash) = practice
+                    .get("source_sha256")
+                    .and_then(serde_json::Value::as_str)
+                {
+                    let playback_hash = match separation_info
+                        .get("source_sha256")
+                        .and_then(serde_json::Value::as_str)
+                    {
+                        Some(hash) => hash.to_owned(),
+                        None => separation::file_hash_with_cancel(&playback, &job.cancel)?,
+                    };
+                    if prepared_hash == playback_hash {
+                        separation_info["practice"] = if separation_info
+                            .get("cache_key")
+                            .is_some_and(|key| key == &practice["cache_key"])
+                        {
+                            // Rebuilding a damaged cache can change its report for the same WAV.
+                            practice_stem_metadata(
+                                separation_info.clone(),
+                                practice
+                                    .get("preparation_id")
+                                    .and_then(serde_json::Value::as_str),
+                            )
+                        } else {
+                            practice.clone()
+                        };
+                    }
+                }
+            }
             check()?;
             std::fs::rename(&playback, dir.join("playback.wav"))?;
             self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"youtube":youtube,"waveform":waveform,"separation":separation_info,"experimental":true})})
@@ -349,15 +508,7 @@ impl Service {
                 1.0,
                 "Análisis guardado",
             ),
-            Err(e) => emit(
-                if job.cancel.load(Ordering::Relaxed) {
-                    "cancelled"
-                } else {
-                    "failed"
-                },
-                0.0,
-                &format!("{e:#}"),
-            ),
+            Err(e) => emit(job.failure_stage(), 0.0, &format!("{e:#}")),
         }
         result
     }
@@ -568,6 +719,22 @@ struct JobRelease<'a> {
     service: &'a Service,
     id: String,
 }
+
+impl ActiveJob {
+    fn check_cancelled(&self) -> Result<()> {
+        anyhow::ensure!(!self.cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
+        Ok(())
+    }
+
+    fn failure_stage(&self) -> &'static str {
+        if self.cancel.load(Ordering::Relaxed) {
+            "cancelled"
+        } else {
+            "failed"
+        }
+    }
+}
+
 impl Drop for JobRelease<'_> {
     fn drop(&mut self) {
         if let Ok(mut active) = self.service.active.lock() {
@@ -580,6 +747,21 @@ impl Drop for JobRelease<'_> {
             }
         }
     }
+}
+
+fn practice_stem_metadata(
+    mut metadata: serde_json::Value,
+    preparation_id: Option<&str>,
+) -> serde_json::Value {
+    if let Some(object) = metadata.as_object_mut() {
+        for key in ["enabled", "used", "lyric_input", "chord_input"] {
+            object.remove(key);
+        }
+        if let Some(id) = preparation_id {
+            object.insert("preparation_id".into(), id.into());
+        }
+    }
+    metadata
 }
 
 fn find_tool(runtime: &Path, name: &str) -> Option<PathBuf> {

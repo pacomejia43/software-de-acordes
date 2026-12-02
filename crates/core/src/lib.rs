@@ -1,11 +1,15 @@
 pub mod chord_display;
 pub mod chords;
+pub mod exports;
 pub mod lyrics;
 pub mod media;
 pub mod model;
+pub mod notation;
+pub mod practice;
 pub mod process;
 pub mod runtime;
 pub mod separation;
 pub mod service;
 pub mod sheet;
 pub mod store;
+pub mod tempo;

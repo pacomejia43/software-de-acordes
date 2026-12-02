@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowDownToLine,
@@ -26,12 +33,22 @@ import type {
   LyricSegment,
   Progress,
   SongDocument,
+  StemTrack,
+  StemName,
 } from "../lib/types";
 import { SongEditor } from "./SongEditor";
 import { ChordSheet } from "./ChordSheet";
 import { SongChordDiagrams } from "./SongChordDiagrams";
 import { DeleteSongDialog } from "./DeleteSongDialog";
 import { useChordPreview } from "./useChordPreview";
+import { usePracticeSettings } from "./usePracticeSettings";
+import { usePracticeTransport } from "./usePracticeTransport";
+import { useStemMixer } from "./useStemMixer";
+import { PracticeTools } from "./PracticeTools";
+import { transposeLabel } from "../lib/transpose";
+import { beatGrid } from "../lib/practiceTiming";
+import { findGuitarChord } from "../lib/guitarChords";
+import { auditionRange } from "../lib/practice";
 
 interface Props {
   song: SongDocument;
@@ -45,6 +62,7 @@ interface Props {
   onBack: () => void;
   onOpenChords: (label?: string) => void;
   onDelete: () => Promise<void>;
+  onPrepareStems: () => Promise<void>;
 }
 export function SongWorkspace({
   song,
@@ -58,6 +76,7 @@ export function SongWorkspace({
   onBack,
   onOpenChords,
   onDelete,
+  onPrepareStems,
 }: Props) {
   const [lyrics, setLyrics] = useState<LyricSegment[]>(
     song.edits.lyrics ?? song.lyrics,
@@ -79,6 +98,25 @@ export function SongWorkspace({
   const [textSize, setTextSize] = useState(20);
   const [following, setFollowing] = useState(true);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [auditionLoop, setAuditionLoop] = useState<{
+    start_ms: number;
+    end_ms: number;
+  } | null>(null);
+  const practice = usePracticeSettings(song, onSaved);
+  const [exportFormat, setExportFormat] = useState<
+    "txt" | "json" | "pdf" | "chordpro"
+  >("txt");
+  const [tracksRequested, setTracksRequested] = useState(false);
+  const [tracks, setTracks] = useState<StemTrack[]>([]);
+  const [tracksLoading, setTracksLoading] = useState(false);
+  const [tracksError, setTracksError] = useState("");
+  const [mixerEnabled, setMixerEnabled] = useState(false);
+  const [stemGains, setStemGains] = useState<Record<StemName, number>>({
+    vocals: 1,
+    bass: 1,
+    drums: 1,
+    other: 1,
+  });
   const {
     bindings: previewBindings,
     preview,
@@ -86,6 +124,77 @@ export function SongWorkspace({
   } = useChordPreview();
   useEffect(dismissPreview, [dismissPreview, editing, song.id, song.revision]);
   const audio = useRef<HTMLAudioElement>(null);
+  const playbackSettings = auditionLoop
+    ? {
+        ...practice.settings,
+        loop_enabled: true,
+        loop_start_ms: auditionLoop.start_ms,
+        loop_end_ms: auditionLoop.end_ms,
+      }
+    : practice.settings;
+  const transport = usePracticeTransport(
+    audio,
+    playbackSettings,
+    song.duration_ms,
+  );
+  const mixerFailure = useCallback((message: string) => {
+    setTracksError(message);
+    setMixerEnabled(false);
+    setTracks([]);
+  }, []);
+  const mixer = useStemMixer(
+    audio,
+    tracks,
+    mixerEnabled,
+    stemGains,
+    mixerFailure,
+  );
+  const separation = song.analysis.separation as
+    | {
+        cache_key?: string;
+        report_sha256?: string;
+        practice?: { cache_key?: string; preparation_id?: string };
+      }
+    | undefined;
+  const cacheKey =
+    separation?.practice?.cache_key ??
+    (separation?.report_sha256 ? separation.cache_key : undefined);
+  useEffect(() => {
+    let alive = true;
+    setMixerEnabled(false);
+    setTracks([]);
+    setTracksError("");
+    if (!tracksRequested || !cacheKey) {
+      setTracksLoading(false);
+      return;
+    }
+    setTracksLoading(true);
+    void api
+      .stemTracks(song.id)
+      .then((next) => {
+        if (alive) setTracks(next);
+      })
+      .catch((error) => {
+        if (alive) setTracksError(String(error));
+      })
+      .finally(() => {
+        if (alive) setTracksLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [
+    tracksRequested,
+    song.id,
+    song.audio_path,
+    cacheKey,
+    separation?.practice?.preparation_id,
+    song.analysis.run_id,
+  ]);
+  useLayoutEffect(
+    () => onDirty(dirty || practice.pending),
+    [dirty, practice.pending, onDirty],
+  );
   const activeJob = job?.song_id === song.id ? job : null;
   const busy = !!activeJob;
   const ready = !!song.audio_path;
@@ -93,7 +202,6 @@ export function SongWorkspace({
     setLyrics(song.edits.lyrics ?? song.lyrics);
     setChords(song.edits.chords ?? song.chords);
     setDirty(false);
-    onDirty(false);
   }, [song.id, song.revision]); // A revision changes only after a durable save.
   useEffect(() => {
     let alive = true;
@@ -121,9 +229,26 @@ export function SongWorkspace({
   }, [rate]);
   const markDirty = () => {
     setDirty(true);
-    onDirty(true);
   };
-  const displayChords = useMemo(() => readableChords(chords), [chords]);
+  const viewChords = useMemo(() => {
+    const shift = practice.settings.transpose - practice.settings.capo;
+    if (!shift && !practice.settings.prefer_flats) return chords;
+    return chords.map((c) => ({
+      ...c,
+      label: transposeLabel(c.label, shift, practice.settings.prefer_flats),
+      root: c.root === null ? null : (c.root + shift + 120) % 12,
+    }));
+  }, [
+    chords,
+    practice.settings.transpose,
+    practice.settings.capo,
+    practice.settings.prefer_flats,
+  ]);
+  const displayChords = useMemo(() => readableChords(viewChords), [viewChords]);
+  const pulseLines = useMemo(
+    () => beatGrid(practice.settings, song.duration_ms),
+    [practice.settings, song.duration_ms],
+  );
   const representatives = useMemo(
     () => chordRepresentatives(displayChords),
     [displayChords],
@@ -139,6 +264,7 @@ export function SongWorkspace({
     : [];
   const validation = validateEdits(song.duration_ms, lyrics, chords);
   const seek = (ms: number) => {
+    setAuditionLoop(null);
     if (audio.current && audioSource) {
       const next = Math.max(0, Math.min(ms, song.duration_ms));
       audio.current.currentTime = next / 1000;
@@ -151,6 +277,7 @@ export function SongWorkspace({
       audio.current.pause();
     } else {
       try {
+        if (practice.settings.metronome_enabled) transport.resumeMetronome();
         await audio.current.play();
       } catch (e) {
         notify(`No se pudo reproducir el audio: ${String(e)}`, true);
@@ -201,7 +328,6 @@ export function SongWorkspace({
       });
       onSaved(saved);
       setDirty(false);
-      onDirty(false);
       notify("Tus correcciones quedaron guardadas.");
     } catch (e) {
       notify(String(e), true);
@@ -209,7 +335,11 @@ export function SongWorkspace({
       setSaving(false);
     }
   };
-  const exportSong = async (format: "txt" | "json") => {
+  const exportSong = async (format: "txt" | "json" | "pdf" | "chordpro") => {
+    if (practice.pending) {
+      notify("Guarda la práctica antes de exportar.", true);
+      return;
+    }
     try {
       const name = song.title.replace(/[<>:"/\\|?*\x00-\x1F]/g, "_");
       const path = await save({
@@ -217,7 +347,14 @@ export function SongWorkspace({
         defaultPath: `${name}.${format}`,
         filters: [
           {
-            name: format === "txt" ? "Guía de acordes" : "Proyecto JSON",
+            name:
+              format === "txt"
+                ? "Guía de acordes"
+                : format === "json"
+                  ? "Proyecto JSON"
+                  : format === "pdf"
+                    ? "PDF"
+                    : "ChordPro",
             extensions: [format],
           },
         ],
@@ -228,6 +365,62 @@ export function SongWorkspace({
     } catch (e) {
       notify(String(e), true);
     }
+  };
+  const changePractice = (next: typeof practice.settings) => {
+    if (
+      next.loop_enabled !== practice.settings.loop_enabled ||
+      next.loop_start_ms !== practice.settings.loop_start_ms ||
+      next.loop_end_ms !== practice.settings.loop_end_ms
+    )
+      setAuditionLoop(null);
+    if (next.metronome_enabled) transport.resumeMetronome();
+    practice.change(next);
+  };
+  const audition = (index: number) => {
+    const chord = chords[index];
+    if (!chord || !audio.current) return;
+    const range = auditionRange(chord, song.duration_ms);
+    if (!range) {
+      notify("El audio es demasiado corto para repetir este tramo.", true);
+      return;
+    }
+    seek(range.start_ms);
+    setAuditionLoop(range);
+    if (practice.settings.metronome_enabled) transport.resumeMetronome();
+    void audio.current.play().catch((error) => notify(String(error), true));
+  };
+  const correctChord = async (index: number, label: string) => {
+    if (dirty)
+      throw new Error(
+        "Guarda los cambios del editor antes de corregir otro acorde.",
+      );
+    const symbol = label.trim();
+    if (!symbol) throw new Error("Escribe un acorde.");
+    const known = findGuitarChord(symbol);
+    const next = chords.map((c, i) =>
+      i === index
+        ? {
+            ...c,
+            label: symbol,
+            root: known?.root ?? null,
+            quality: known?.quality ?? null,
+            score: 1,
+            evidence_kind: "manual",
+            engine_version: "manual",
+          }
+        : c,
+    );
+    const saved = await api.save(song.id, song.revision, {
+      lyrics: song.edits.lyrics,
+      chords: next,
+    });
+    onSaved(saved);
+    notify("Acorde corregido.");
+  };
+  const seekSection = (time: number) => {
+    if (practice.settings.loop_enabled)
+      changePractice({ ...practice.settings, loop_enabled: false });
+    seek(time);
   };
   return (
     <div className="song-workspace" {...previewBindings}>
@@ -256,7 +449,11 @@ export function SongWorkspace({
             className="button"
             aria-label={ready ? "Volver a analizar" : "Analizar canción"}
             disabled={!!job || dirty}
-            onClick={() => void onAnalyze(withLyrics)}
+            onClick={() => {
+              void (async () => {
+                await onAnalyze(withLyrics);
+              })().catch((e) => notify(String(e), true));
+            }}
           >
             {busy ? (
               <LoaderCircle size={18} className="spin" />
@@ -275,19 +472,28 @@ export function SongWorkspace({
               >
                 <History size={21} />
               </button>
+              <select
+                className="text-input export-format"
+                aria-label="Formato de exportación"
+                value={exportFormat}
+                onChange={(e) =>
+                  setExportFormat(e.target.value as typeof exportFormat)
+                }
+              >
+                <option value="txt">TXT</option>
+                <option value="pdf">PDF</option>
+                <option value="chordpro">ChordPro</option>
+                <option value="json">JSON</option>
+              </select>
               <button
                 className="button"
-                onClick={() => void exportSong("txt")}
+                onClick={() => void exportSong(exportFormat)}
                 disabled={dirty}
               >
-                <ArrowDownToLine size={18} /> Exportar TXT
-              </button>
-              <button
-                className="button"
-                onClick={() => void exportSong("json")}
-                disabled={dirty}
-              >
-                JSON
+                <ArrowDownToLine size={18} /> Exportar{" "}
+                {exportFormat === "chordpro"
+                  ? "ChordPro"
+                  : exportFormat.toUpperCase()}
               </button>
             </>
           )}
@@ -447,6 +653,28 @@ export function SongWorkspace({
                     />
                   )}
                 </svg>
+                {pulseLines.length > 0 && (
+                  <svg
+                    viewBox="0 0 1000 86"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="beat-grid"
+                  >
+                    {pulseLines.map((pulse) => (
+                      <line
+                        key={pulse.time_ms}
+                        data-beat={pulse.accent ? "bar" : "pulse"}
+                        x1={(pulse.time_ms / song.duration_ms) * 1000}
+                        x2={(pulse.time_ms / song.duration_ms) * 1000}
+                        y1="0"
+                        y2="86"
+                        stroke={pulse.accent ? "#245bb5" : "#7d93b6"}
+                        strokeOpacity={pulse.accent ? 0.75 : 0.35}
+                        strokeWidth={pulse.accent ? 2 : 1}
+                      />
+                    ))}
+                  </svg>
+                )}
                 <input
                   className="waveform-seek"
                   type="range"
@@ -476,6 +704,35 @@ export function SongWorkspace({
                 <option value={1}>1×</option>
                 <option value={1.25}>1.25×</option>
               </select>
+              {!!practice.settings.markers.length && (
+                <select
+                  className="section-jump"
+                  aria-label="Ir a sección"
+                  value=""
+                  onChange={(e) => {
+                    const marker = practice.settings.markers.find(
+                      (m) => m.id === e.target.value,
+                    );
+                    if (marker) seekSection(marker.start_ms);
+                  }}
+                >
+                  <option value="">Secciones…</option>
+                  {practice.settings.markers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title} · {clock(m.start_ms)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {practice.settings.metronome_enabled && (
+                <span
+                  className="metronome-beat"
+                  data-testid="metronome-beat"
+                  aria-label={`Pulso ${transport.beat}`}
+                >
+                  {transport.beat || "—"}/{practice.settings.beats_per_bar}
+                </span>
+              )}
               {audioError && (
                 <p className="field-error">
                   No se pudo abrir el audio. Vuelve a analizar la canción.
@@ -488,8 +745,12 @@ export function SongWorkspace({
               preload="metadata"
               onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)}
               onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
+              onPause={(event) => {
+                setPlaying(false);
+                if (!event.currentTarget.ended) setAuditionLoop(null);
+              }}
               onEnded={() => {
+                if (playbackSettings.loop_enabled) return;
                 setPlaying(false);
                 setTime(song.duration_ms);
               }}
@@ -500,8 +761,73 @@ export function SongWorkspace({
             />
           </section>
           {!editing && (
-            <SongChordDiagrams
+            <PracticeTools
+              settings={practice.settings}
+              contentRevision={song.revision}
+              onChange={changePractice}
+              onSave={async () => {
+                await practice.save();
+                notify("Práctica guardada.");
+              }}
+              pending={practice.pending}
+              saving={practice.saving}
+              busy={busy || saving}
+              duration={song.duration_ms}
+              getTime={() =>
+                audio.current ? audio.current.currentTime * 1000 : time
+              }
+              onSeek={seekSection}
+              onEstimateTempo={() => api.estimateTempo(song.id)}
+              onOpenTracks={() => setTracksRequested(true)}
+              onPrepareStems={async () => {
+                if (dirty)
+                  throw new Error(
+                    "Guarda las correcciones antes de preparar las pistas.",
+                  );
+                setTracksError("");
+                await onPrepareStems();
+              }}
+              stems={{
+                available: tracks.length === 4,
+                loading: tracksLoading || mixer.loading || busy,
+                error: tracksError || undefined,
+              }}
+              mixerEnabled={mixerEnabled}
+              onMixerEnabled={(enabled) => {
+                setTracksError("");
+                setMixerEnabled(enabled);
+              }}
+              stemGains={stemGains}
+              onStemGain={(name, gain) =>
+                setStemGains((current) => ({ ...current, [name]: gain }))
+              }
               chords={chords}
+              onReview={correctChord}
+              onAudition={audition}
+            />
+          )}
+          {auditionLoop && (
+            <div className="review-loop-status">
+              <span>Revisión en bucle</span>
+              <button
+                className="button small"
+                onClick={() => setAuditionLoop(null)}
+              >
+                Salir del bucle de revisión
+              </button>
+            </div>
+          )}
+          {transport.error && <p className="field-error">{transport.error}</p>}
+          {editing &&
+            (practice.settings.transpose !== 0 ||
+              practice.settings.capo !== 0) && (
+              <p className="notice">
+                Las correcciones se guardan en el tono original.
+              </p>
+            )}
+          {!editing && (
+            <SongChordDiagrams
+              chords={viewChords}
               activeLabel={activeChord?.label}
               onOpen={onOpenChords}
             />
@@ -659,7 +985,7 @@ export function SongWorkspace({
       {deleteOpen && (
         <DeleteSongDialog
           title={song.title}
-          dirty={dirty}
+          dirty={dirty || practice.pending}
           onClose={() => setDeleteOpen(false)}
           onConfirm={deleteSong}
         />

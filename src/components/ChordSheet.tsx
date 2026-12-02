@@ -190,6 +190,16 @@ export function ChordSheet({
                               }
                               aria-label={`Acorde ${c.label} sobre ${word.text}`}
                               data-chord={c.label}
+                              data-review-needed={
+                                c.evidence_kind !== "manual" && c.score < 0.62
+                                  ? "true"
+                                  : undefined
+                              }
+                              aria-description={
+                                c.evidence_kind !== "manual" && c.score < 0.62
+                                  ? "Detección poco segura; disponible en Revisar."
+                                  : undefined
+                              }
                               aria-current={
                                 position?.line === i &&
                                 position.word === j &&

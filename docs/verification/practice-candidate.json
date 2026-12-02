@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-02",
+  "passed": true,
+  "deliveryStatus": "waiting_for_user_to_close_canonical_application",
+  "candidateExecutable": "D:\\mis-acordes\\target\\release\\mis-acordes.exe",
+  "candidateSha256": "8F6FB981F39CE6A0B6F9D6D8F400706F6A1CC071FC52B74C9A55D03DC4BBBAE7",
+  "canonicalExecutable": "D:\\mis-acordes\\release\\win32-x64\\Mis Acordes.exe",
+  "canonicalSha256": "F9B4355B9DAC257774D47794A35053A6FE69E99F6D2E7EED34A5D3AB383A1C59",
+  "canonicalUpdated": false,
+  "frontendTests": 116,
+  "rustCoreTests": 59,
+  "packagingTests": 5,
+  "realSeparatorTargetedTests": 13,
+  "nativeCandidateChecks": 36,
+  "chordBankCandidateChecks": 11,
+  "practiceCandidateChecks": 16,
+  "nativeCandidateEvidence": "docs/verification/practice-native-candidate-windows.json",
+  "chordBankCandidateEvidence": "docs/verification/practice-bank-candidate-windows.json",
+  "practiceCandidateEvidence": "docs/verification/practice-suite-candidate-windows.json",
+  "independentReview": "three findings addressed; scoped re-review clean",
+  "observedExternalRequests": 0,
+  "observedJavaScriptErrors": 0,
+  "separationDefaultEnabled": false,
+  "nativePlatformsTested": [
+    "Windows"
+  ],
+  "pending": [
+    "npm run desktop:release after user closes the canonical executable",
+    "Bundled native suites against the canonical executable, including outside-project relocation"
+  ],
+  "includes": [
+    "AB-loop",
+    "guide-transposition-capo",
+    "local-BPM-metronome-grid",
+    "local-streaming-stem-mixer",
+    "uncertain-chord-review",
+    "section-markers",
+    "native-PDF-ChordPro-exports"
+  ]
+}

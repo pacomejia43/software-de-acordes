@@ -10,7 +10,7 @@ La única release Windows está en `release/win32-x64/Mis Acordes.exe`. Integra 
 2. Pulsa **Analizar**; puedes desactivar **Letra** para un instrumental.
 3. Reproduce y busca momentos del audio. Los acordes aparecen en azul encima de las palabras de la letra, con tipografía monoespaciada. Cada frase ocupa un renglón con todos sus cambios de acorde; cambiar de acorde no parte la letra.
 4. En **Editar**, corrige letra, acordes y tiempos. **Elegir palabra** coloca un acorde sobre una palabra concreta. Los cambios se guardan sin borrar los resultados originales.
-5. Exporta una guía TXT con acordes sobre letra o un JSON completo. El historial permite recuperar revisiones.
+5. Elige TXT, PDF, ChordPro o JSON y pulsa **Exportar**. El historial permite recuperar revisiones.
 
 La ventana tiene una barra de herramientas y la lista de canciones a la izquierda. La hoja usa texto de 20 px, ajustable con **− / +** entre 16 y 32 px; **Secuencia** muestra u oculta la lista de cambios de acorde. Los detalles técnicos de los ajustes y avisos se despliegan cuando se necesitan.
 
@@ -33,6 +33,20 @@ El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habi
 En **Ajustes → Separar voz antes de analizar** puedes activar la separación local experimental. Demucs separa voz, bajo, batería y otros instrumentos: los acordes se calculan con acompañamiento+bajo y Whisper recibe la voz; el reproductor conserva la mezcla original. Para usarlo en una canción guardada pulsa **Volver a analizar**. La copia Windows preparada incluye el auxiliar CPU y el modelo local; no necesita Python instalado ni conexión durante el análisis.
 
 La opción empieza desactivada porque la separación no siempre mejora los acordes: puede eliminar notas del acompañamiento. Puedes volver al análisis directo desactivándola y reanalizando; las revisiones y correcciones se conservan. Las pistas se reutilizan desde una caché verificada por audio/modelo/runtime; cancelar no reemplaza el análisis guardado. Si falta el auxiliar, el modelo está dañado o no hay espacio para separar, se muestra un aviso y se analiza la mezcla original cuando el análisis directo sí puede ejecutarse.
+
+## Herramientas para practicar
+
+Debajo del reproductor, **Herramientas** abre un panel plegado inicialmente. Sus seis pestañas muestran solo los controles de la tarea elegida. Todo funciona localmente.
+
+- **Repetir:** marca A y B en el audio y activa el bucle. El intervalo mínimo es de medio segundo; puedes repetir hasta el final de la canción.
+- **Tono:** cambia el cifrado entre −12 y +12 semitonos, elige bemoles o añade una cejilla. La hoja, los diagramas y las guías exportadas muestran la transposición menos la cejilla. El audio conserva su tono y el editor conserva los acordes originales.
+- **Ritmo:** estima el BPM desde el audio local, escríbelo o márcalo con pulsaciones. Ajusta el compás y fija el primer pulso para alinear la cuadrícula y el metrónomo con el reproductor. El clic sigue los cambios de velocidad y se detiene al pausar. La estimación puede abstenerse si no encuentra un pulso claro; el compás se elige manualmente.
+- **Pistas:** prepara voz, bajo, batería y otros con el separador local, y mezcla sus volúmenes durante la reproducción. Prepararlas no vuelve a transcribir ni cambia el análisis de acordes. El audio original mantiene el reloj; si una pista falla, la reproducción vuelve a la mezcla original. Requiere el auxiliar y modelo Demucs preparados desde disco.
+- **Revisar:** recorre los acordes automáticos de menor confianza, escucha cada fragmento en un bucle temporal y guarda una corrección manual. El bucle de revisión no reemplaza el bucle A–B guardado. La confianza es orientativa, no una medida de exactitud musical.
+- **Secciones:** añade, renombra o elimina marcas como Intro, Verso y Coro. Cada marca permite saltar a su posición; no modifica los saltos ni las frases de la letra.
+- **Exportación:** PDF con tipografía incrustada y paginación, ChordPro con acordes sobre palabras, TXT con la misma lectura limpia y JSON con los datos originales. Las secciones guardadas se incluyen en PDF y ChordPro. Las guías usan el tono y la cejilla elegidos; JSON conserva el análisis y las ediciones sin transponer.
+
+Pulsa **Guardar práctica** para conservar tono, bucle, ritmo y secciones por canción. Salir con cambios pendientes pide confirmación; exportar pide guardarlos primero. Las correcciones de acordes se guardan explícitamente y mantienen el historial.
 
 Las nuevas descargas guardan el título del video junto con su ID. Al terminar el análisis, el título reemplaza el nombre provisional en la biblioteca y las exportaciones; se conserva al reabrir y al analizar sin conexión. Las descargas antiguas sin estos metadatos conservan su nombre, y no se consulta YouTube automáticamente para renombrarlas.
 
@@ -78,6 +92,8 @@ La compilación directa usa recursos empaquetados y no depende de Vite al ejecut
 Para las integraciones FFmpeg reales, define `MIS_ACORDES_TEST_RUNTIME` con la ruta absoluta de `.local/runtime` y ejecuta `cargo test -p mis-acordes-core --test native_pipeline -- --ignored`. `npm run verify:e2e` verifica el ejecutable real Windows mediante CDP en un perfil/biblioteca aislados; no simula el backend. Los diálogos nativos de selección/guardado se ejercitan mediante sus rutas IPC, no mediante clics físicos del sistema operativo.
 
 `node scripts/verify-chord-bank.mjs` verifica el banco en el ejecutable Windows: búsqueda, posiciones, teclado, diagramas de una canción real de prueba, tamaño de ventana y ausencia de solicitudes externas. Usa una biblioteca aislada y guarda evidencia en `test-results/`.
+
+`node scripts/verify-practice.mjs` comprueba las siete herramientas con audio generado, reproducción real, separación local y exportaciones, en otra biblioteca aislada. Usa el runtime de desarrollo salvo que se indique `MIS_ACORDES_VERIFY_BUNDLED=1` para comprobar los recursos junto a la release. Los informes y capturas se guardan en `test-results/practice-*`.
 
 CLI del mismo núcleo: `cargo run -p mis-acordes-core --bin mis-acordes-cli -- doctor`. Comandos: `import`, `analyze-file`, `analyze`, `youtube`, `list`, `show`, `export` y `settings`. Parámetros globales: `--data-dir RUTA` y `--runtime RUTA`.
 

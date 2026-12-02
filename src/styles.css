@@ -750,6 +750,37 @@ button svg {
   box-shadow: 0 0 0 3px var(--blue);
   border-radius: 3px;
 }
+.sheet-chords button[data-review-needed="true"]:not(.active) {
+  text-decoration: underline dotted #b58123;
+  text-underline-offset: 4px;
+}
+.export-format {
+  width: 88px;
+  min-width: 0;
+  font-size: 14px;
+}
+.section-jump {
+  max-width: 170px;
+  font-size: 14px;
+  padding: 5px;
+}
+.metronome-beat {
+  min-width: 35px;
+  color: #245bb5;
+  font-variant-numeric: tabular-nums;
+}
+.waveform .beat-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.review-loop-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  padding: 4px 0;
+}
 .sheet-word-text {
   white-space: pre;
   color: #171b20;
