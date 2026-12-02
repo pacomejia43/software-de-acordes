@@ -4,6 +4,7 @@ import type { ChordSegment, LyricSegment } from "./types";
 import example from "../../fixtures/chord-rows.json";
 import complete from "../../fixtures/complete-phrase.json";
 import clean from "../../fixtures/clean-chords.json";
+import repeatedFm from "../../fixtures/repeated-fm.json";
 const chord = (
   start_ms: number,
   end_ms: number,
@@ -86,16 +87,13 @@ it("keeps intro chords away from lyrics when they end before the singer enters",
   ).toBeNull();
 });
 
-it("keeps complete phrases with all changes and repeats a sustained chord on the next phrase", () => {
+it("keeps complete phrases and writes a sustained chord only at its onset", () => {
   const snapshot = JSON.stringify(example);
   const rows = sheetLines(example.lyrics, example.chords);
   expect(rows.map((r) => r.text)).toEqual(example.expected_rows);
   expect(
     rows.map((r) => r.words.flatMap((w) => w.chords.map((c) => c.label))),
-  ).toEqual([
-    ["C", "Em"],
-    ["Em", "F"],
-  ]);
+  ).toEqual([["C", "Em"], ["F"]]);
   expect(JSON.stringify(example)).toBe(snapshot);
 });
 
@@ -139,15 +137,26 @@ it("shows one sustained chord instead of consecutive duplicate labels", () => {
   ]);
 });
 
-it("cleans the carried chord and its brief ambiguous interruption in every phrase", () => {
+it("does not rewrite the previous phrase's chord after a brief ambiguous interruption", () => {
   const snapshot = JSON.stringify(clean);
   const rows = sheetLines(clean.lyrics, clean.chords);
   expect(rows.map((r) => r.text)).toEqual(["Antes", "Está sola como ayer"]);
   expect(rows[1].words.flatMap((w) => w.chords.map((c) => c.label))).toEqual(
     clean.expected_row_labels,
   );
-  expect(rows[1].words[0].chords.map((c) => c.label)).toEqual(["C", "Em"]);
+  expect(rows[1].words[0].chords.map((c) => c.label)).toEqual(["Em"]);
   expect(JSON.stringify(clean)).toBe(snapshot);
+});
+
+it("shows one Fm across a long uncertain interval without repeating it on the next phrase", () => {
+  const snapshot = JSON.stringify(repeatedFm);
+  const rows = sheetLines(repeatedFm.lyrics, repeatedFm.chords);
+  expect(
+    rows.map((r) => r.words.flatMap((w) => w.chords.map((c) => c.label))),
+  ).toEqual(repeatedFm.expected_row_labels);
+  expect(rows[0].words[4].chords.map((c) => c.label)).toEqual(["Fm"]);
+  expect(rows[0].words[5].chords).toEqual([]);
+  expect(JSON.stringify(repeatedFm)).toBe(snapshot);
 });
 
 it("never duplicates a word when several changes land inside it", () => {

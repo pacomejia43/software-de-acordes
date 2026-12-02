@@ -1,0 +1,79 @@
+[
+  {
+    "name": "long uncertain interruption",
+    "input": [
+      [0, 200, "Fm", "harmonic"],
+      [200, 1686, "N", "ambiguous"],
+      [1686, 2000, "Fm", "harmonic"]
+    ],
+    "expected": [0, 1, 0]
+  },
+  {
+    "name": "uncertainty has no cue-duration cutoff",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 61000, "N", "ambiguous"],
+      [61000, 62000, "C", "harmonic"]
+    ],
+    "expected": [0, 1, 0]
+  },
+  {
+    "name": "consecutive uncertain intervals",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1700, "N", "ambiguous"],
+      [1700, 2500, "N", "ambiguous"],
+      [2500, 3000, "C", "harmonic"]
+    ],
+    "expected": [0, 1, 2, 0]
+  },
+  {
+    "name": "real silence within uncertainty resets the cue",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1700, "N", "ambiguous"],
+      [1700, 1800, "N", "silence"],
+      [1800, 2500, "N", "ambiguous"],
+      [2500, 3000, "C", "harmonic"]
+    ],
+    "expected": [0, 1, 2, 3, 4]
+  },
+  {
+    "name": "manual rest resets the cue",
+    "input": [
+      [0, 1000, "C", "manual"],
+      [1000, 1700, "N", "manual"],
+      [1700, 2500, "C", "manual"]
+    ],
+    "expected": [0, 1, 2]
+  },
+  {
+    "name": "unannotated gap before the next confirmation",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1700, "N", "ambiguous"],
+      [1800, 2500, "C", "harmonic"]
+    ],
+    "expected": [0, 1, 2]
+  },
+  {
+    "name": "gap inside the uncertain chain",
+    "input": [
+      [0, 1000, "C", "harmonic"],
+      [1000, 1700, "N", "ambiguous"],
+      [1800, 2500, "N", "ambiguous"],
+      [2500, 3000, "C", "harmonic"]
+    ],
+    "expected": [0, 1, 2, 3]
+  },
+  {
+    "name": "major minor and return are real changes",
+    "input": [
+      [0, 1000, "F", "harmonic"],
+      [1000, 2000, "Fm", "harmonic"],
+      [2000, 3000, "F", "harmonic"]
+    ],
+    "expected": [0, 1, 2]
+  },
+  { "name": "empty timeline", "input": [], "expected": [] }
+]

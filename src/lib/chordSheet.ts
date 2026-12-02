@@ -1,5 +1,5 @@
 import type { ChordSegment, LyricAnchor, LyricSegment } from "./types";
-import { readableChords } from "./chordDisplay";
+import { chordRepresentatives, readableChords } from "./chordDisplay";
 export function isSectionHeading(text: string) {
   return /^(CORO|ESTROFA|VERSO|INTRO|PUENTE|OUTRO|PRE[- ]?CORO|INSTRUMENTAL)(\s+\d+)?[:.]?$/.test(
     text.trim(),
@@ -88,10 +88,13 @@ export function sheetLines(
   chords: ChordSegment[],
 ): SheetLine[] {
   chords = readableChords(chords);
-  const anchors = chords.map((chord) => ({
-    chord,
-    anchor: chordAnchor(chord, lyrics),
-  }));
+  const representatives = chordRepresentatives(chords);
+  const anchors = chords
+    .filter((c) => representatives.get(c) === c)
+    .map((chord) => ({
+      chord,
+      anchor: chordAnchor(chord, lyrics),
+    }));
   const phrases: SheetLine[] = [];
   let lastWasFragment = false;
   lyrics.forEach((lyric, lyric_index) => {
@@ -170,19 +173,6 @@ export function sheetLines(
       offset += Array.from(text).length + 1;
     }
   });
-  // A row is a complete phrase, regardless of how many chords it contains.
-  // Repeat an already sounding chord only when no onset for it is in this row.
-  for (const phrase of phrases) {
-    if (phrase.kind !== "lyric" || !phrase.words.length) continue;
-    const sustained = chords.find(
-      (c) =>
-        c.label !== "N" &&
-        c.start_ms <= phrase.start_ms &&
-        c.end_ms > phrase.start_ms,
-    );
-    if (sustained && !phrase.words.some((w) => w.chords.includes(sustained))) {
-      phrase.words[0].chords.unshift(sustained);
-    }
-  }
+  // A phrase boundary does not introduce another chord change.
   return phrases;
 }

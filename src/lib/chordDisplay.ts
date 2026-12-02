@@ -1,5 +1,28 @@
 import type { ChordSegment } from "./types";
 
+// One notation cue per chord change. Keep uncertain time in the timeline:
+// a later confirmation of the same chord reuses its cue, not its duration.
+export function chordRepresentatives(
+  chords: ChordSegment[],
+): Map<ChordSegment, ChordSegment> {
+  const result = new Map<ChordSegment, ChordSegment>();
+  let previous: ChordSegment | undefined;
+  let edge = 0;
+  for (const chord of chords) {
+    if (chord.start_ms !== edge) previous = undefined;
+    if (chord.label === "N") {
+      if (chord.evidence_kind !== "ambiguous") previous = undefined;
+      result.set(chord, chord);
+    } else {
+      const cue = previous?.label === chord.label ? previous : chord;
+      result.set(chord, cue);
+      previous = cue;
+    }
+    edge = chord.end_ms;
+  }
+  return result;
+}
+
 // Reading view only: keep the stored analysis and manual edits intact.
 export function readableChords(chords: ChordSegment[]): ChordSegment[] {
   const result: ChordSegment[] = [];

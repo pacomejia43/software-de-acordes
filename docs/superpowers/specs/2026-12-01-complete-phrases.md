@@ -6,7 +6,7 @@ La unidad de lectura es la frase guardada por la transcripción, con todos sus c
 
 Para transcripciones fragmentadas, se unen segmentos consecutivos de hasta dos palabras cuando la separación entre sus tiempos es de 0 a 500 ms, la cadena resultante dura como máximo 12 segundos y tiene como máximo 80 caracteres Unicode. Un cierre de frase (`.`, `!`, `?`, `…`), una sección o un salto explícito detiene la unión. Es una regla conservadora de presentación; no estima semánticamente todas las frases ni mide límites de compás. La segmentación de Whisper puede requerir corrección en el editor.
 
-Los tiempos de las palabras y los anclajes manuales determinan las posiciones de los acordes. Cuando un acorde ya estaba sonando al empezar una frase y no tiene un inicio colocado en ella, se repite sobre su primera palabra. La repetición se calcula después de unir fragmentos. Cada palabra conserva su índice de segmento y carácter original para no invalidar anclajes.
+Los tiempos de las palabras y los anclajes manuales determinan las posiciones de los acordes. Rodrigo aclaró después que un acorde sostenido se sobreentiende hasta el siguiente cambio: no se repite al comenzar otra frase. Confirmaciones del mismo acorde a través de incertidumbre tampoco generan otra etiqueta; ver `docs/chord-cleanup.md`. Cada palabra conserva su índice de segmento y carácter original para no invalidar anclajes.
 
 React y la exportación TXT en Rust usan el mismo criterio y fixtures compartidos. Se aplica inmediatamente a canciones nuevas y existentes sin reanalizar, migrar ni alterar la biblioteca. La detección armónica, las descargas con título, el banco de guitarra y la transcripción local permanecen integrados en la única release.
 

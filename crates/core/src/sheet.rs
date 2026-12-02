@@ -117,11 +117,7 @@ fn ends_phrase(text: &str) -> bool {
         .ends_with(['.', '!', '?', '…'])
 }
 
-fn chord_rows(
-    lyrics: &[LyricSegment],
-    chords: &[ChordSegment],
-    anchors: &[Option<LyricAnchor>],
-) -> Vec<Row> {
+fn chord_rows(lyrics: &[LyricSegment], anchors: &[Option<LyricAnchor>]) -> Vec<Row> {
     let mut phrases: Vec<Row> = Vec::new();
     let mut last_was_fragment = false;
     for (index, lyric) in lyrics.iter().enumerate() {
@@ -219,19 +215,6 @@ fn chord_rows(
             offset += line.chars().count() + 1;
         }
     }
-    // Carry a sustained chord into the next phrase without duplicating onsets.
-    for phrase in &mut phrases {
-        if phrase.kind != RowKind::Lyric || phrase.words.is_empty() {
-            continue;
-        }
-        if let Some((index, _)) = chords.iter().enumerate().find(|(_, c)| {
-            c.label != "N" && c.start_ms <= phrase.start_ms && c.end_ms > phrase.start_ms
-        }) {
-            if !phrase.words.iter().any(|w| w.chords.contains(&index)) {
-                phrase.words[0].chords.insert(0, index);
-            }
-        }
-    }
     phrases
 }
 
@@ -239,9 +222,20 @@ pub fn render(song: &SongDocument) -> String {
     let lyrics = song.effective_lyrics();
     let display = crate::chord_display::readable_chords(song.effective_chords());
     let chords = display.as_slice();
-    let anchors: Vec<_> = chords.iter().map(|c| resolve_anchor(c, lyrics)).collect();
+    let representatives = crate::chord_display::chord_representatives(chords);
+    let anchors: Vec<_> = chords
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            if representatives[i] == i {
+                resolve_anchor(c, lyrics)
+            } else {
+                None
+            }
+        })
+        .collect();
     let mut out = String::new();
-    for row in chord_rows(lyrics, chords, &anchors) {
+    for row in chord_rows(lyrics, &anchors) {
         if row.kind == RowKind::Blank {
             out.push('\n');
             continue;
@@ -274,7 +268,9 @@ pub fn render(song: &SongDocument) -> String {
     let instrumental: Vec<_> = chords
         .iter()
         .zip(&anchors)
-        .filter(|(c, a)| a.is_none() && c.label != "N")
+        .enumerate()
+        .filter(|(i, (c, a))| representatives[*i] == *i && a.is_none() && c.label != "N")
+        .map(|(_, item)| item)
         .collect();
     if !instrumental.is_empty() {
         out.push_str("[Instrumental / sin letra]\n");

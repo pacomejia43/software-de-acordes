@@ -97,5 +97,5 @@
     }
   ],
   "expected_rows": ["Hoy canto y sigo", "con mi guitarra"],
-  "expected_text": "C         Em\nHoy canto y  sigo\n\nEm  F\ncon mi guitarra\n\n"
+  "expected_text": "C         Em\nHoy canto y  sigo\n\n    F\ncon mi guitarra\n\n"
 }

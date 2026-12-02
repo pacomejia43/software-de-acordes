@@ -133,6 +133,6 @@
     }
   ],
   "expected_labels": ["C", "Em", "N", "F", "Fm", "C"],
-  "expected_row_labels": ["C", "Em", "F", "Fm", "C"],
-  "expected_text": "C\nAntes\n\nC Em F    Fm   C\nEstá sola como ayer\n\n"
+  "expected_row_labels": ["Em", "F", "Fm", "C"],
+  "expected_text": "C\nAntes\n\nEm   F    Fm   C\nEstá sola como ayer\n\n"
 }

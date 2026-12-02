@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
-import { readableChords } from "../lib/chordDisplay";
+import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import type {
   ChordSegment,
   LyricSegment,
@@ -112,7 +112,16 @@ export function SongWorkspace({
     onDirty(true);
   };
   const displayChords = useMemo(() => readableChords(chords), [chords]);
+  const representatives = useMemo(
+    () => chordRepresentatives(displayChords),
+    [displayChords],
+  );
+  const sequenceChords = useMemo(
+    () => displayChords.filter((c) => representatives.get(c) === c),
+    [displayChords, representatives],
+  );
   const activeChord = activeAt(displayChords, time);
+  const activeCue = activeChord && representatives.get(activeChord);
   const waveform = Array.isArray(song.analysis.waveform)
     ? (song.analysis.waveform as number[])
     : [];
@@ -570,11 +579,11 @@ export function SongWorkspace({
                 <aside className="chord-sequence">
                   <h2>Secuencia</h2>
                   <div className="sequence-scroll">
-                    {displayChords.length ? (
-                      displayChords.map((c, i) => (
+                    {sequenceChords.length ? (
+                      sequenceChords.map((c, i) => (
                         <button
                           key={i}
-                          className={`sequence-row ${c === activeChord ? "active" : ""}`}
+                          className={`sequence-row ${c === activeCue ? "active" : ""}`}
                           onClick={() => seek(c.start_ms)}
                         >
                           <strong>{c.label === "N" ? "—" : c.label}</strong>

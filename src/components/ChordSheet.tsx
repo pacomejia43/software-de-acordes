@@ -3,7 +3,7 @@ import { Music2 } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
 import { sheetLines, chordAnchor } from "../lib/chordSheet";
 import { activeAt, clock } from "../lib/timeline";
-import { readableChords } from "../lib/chordDisplay";
+import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { currentChordPosition, scrollForChord } from "../lib/chordFollow";
 
 export function ChordSheet({
@@ -25,20 +25,30 @@ export function ChordSheet({
 }) {
   const sheet = useRef<HTMLDivElement>(null);
   const displayChords = useMemo(() => readableChords(chords), [chords]);
+  const representatives = useMemo(
+    () => chordRepresentatives(displayChords),
+    [displayChords],
+  );
   const lines = useMemo(
     () => sheetLines(lyrics, displayChords),
     [lyrics, displayChords],
   );
   const active = activeAt(displayChords, time);
+  const activeCue = active && representatives.get(active);
   const instrumental = useMemo(
     () =>
-      displayChords.filter((c) => c.label !== "N" && !chordAnchor(c, lyrics)),
-    [lyrics, displayChords],
+      displayChords.filter(
+        (c) =>
+          representatives.get(c) === c &&
+          c.label !== "N" &&
+          !chordAnchor(c, lyrics),
+      ),
+    [lyrics, displayChords, representatives],
   );
-  const position = currentChordPosition(lines, active, time);
+  const position = currentChordPosition(lines, activeCue, time);
   const instrumentalIndex = position
     ? -1
-    : instrumental.findIndex((c) => c === active);
+    : instrumental.findIndex((c) => c === activeCue);
   const targetKey = position
     ? `${active?.start_ms}:line:${position.line}:${position.word}:${position.chord}`
     : instrumentalIndex >= 0

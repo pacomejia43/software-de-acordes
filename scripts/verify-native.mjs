@@ -474,7 +474,7 @@ try {
     await page
       .getByRole("button", { name: "Acorde C sobre Está", exact: true })
       .count(),
-    1,
+    0,
   );
   await page
     .getByRole("slider", { name: "Posición de reproducción" })
@@ -483,7 +483,7 @@ try {
   assert(
     (
       await page
-        .getByRole("button", { name: "Acorde C sobre Está", exact: true })
+        .getByRole("button", { name: "Acorde C sobre Antes", exact: true })
         .getAttribute("class")
     )?.includes("active"),
   );
@@ -511,6 +511,79 @@ try {
   check(
     "Reading view, sequence and TXT remove redundant chords while keeping later returns and raw edits",
     cleanFixture.expected_row_labels,
+  );
+  const repeatedFm = JSON.parse(
+    await fs.readFile(path.join(root, "fixtures/repeated-fm.json"), "utf8"),
+  );
+  await invoke("save_edits", {
+    id: song.id,
+    expectedRevision: document.revision,
+    edits: { lyrics: repeatedFm.lyrics, chords: repeatedFm.chords },
+  });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /Progresión de prueba/ })
+    .first()
+    .click();
+  assert.deepEqual(
+    await page
+      .locator(".chord-sheet [data-chord]")
+      .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-chord"))),
+    ["G", "F", "Fm", "C"],
+  );
+  for (const time of [7200, 8000, 8900, 9050]) {
+    await page
+      .getByRole("slider", { name: "Posición de reproducción" })
+      .fill(String(time));
+    assert.equal(
+      await page.getByTestId("current-chord").innerText(),
+      time === 8000 ? "—" : "Fm",
+    );
+    assert.equal(
+      await page.locator('.chord-sheet [data-current-chord="true"]').count(),
+      time === 8000 ? 0 : 1,
+    );
+    if (time !== 8000)
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Acorde Fm sobre el", exact: true })
+          .getAttribute("aria-current"),
+        "true",
+      );
+  }
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  assert.deepEqual(
+    await page.locator(".sequence-row strong").allTextContents(),
+    ["G", "—", "F", "—", "Fm", "—", "C"],
+  );
+  assert.equal(
+    await page.locator(".sequence-row.active strong").innerText(),
+    "Fm",
+  );
+  await page.getByRole("button", { name: "Secuencia", exact: true }).click();
+  await page.screenshot({ path: path.join(output, "14-single-fm.png") });
+  const fmExport = path.join(output, "Sin Fm repetido.txt");
+  await invoke("export_song", {
+    id: song.id,
+    format: "txt",
+    destination: fmExport,
+  });
+  assert(
+    (await fs.readFile(fmExport, "utf8")).includes(repeatedFm.expected_text),
+  );
+  document = await invoke("get_song", { id: song.id });
+  assert.deepEqual(
+    document.edits.chords,
+    repeatedFm.chords.map((c) => ({ ...c, lyric_anchor: null })),
+  );
+  check(
+    "A single Fm cue persists across phrases and 1486 ms of uncertainty; playback, following, sequence and TXT keep the original timing",
+    {
+      labels: ["G", "F", "Fm", "C"],
+      unknown: [7322, 8808],
+      rawIntervals: document.edits.chords.length,
+    },
   );
   const followLabels = ["C", "G", "Am", "F"];
   const followLyrics = Array.from({ length: 20 }, (_, i) => ({

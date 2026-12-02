@@ -1,6 +1,32 @@
 //! Conservative reading timeline, without changing stored analysis or edits.
 use crate::model::ChordSegment;
 
+/// Map confirmations of the same chord to one notation cue. Unknown intervals
+/// retain their own identity and duration; silence, gaps and real changes reset.
+pub fn chord_representatives(chords: &[ChordSegment]) -> Vec<usize> {
+    let mut result = Vec::with_capacity(chords.len());
+    let mut previous: Option<usize> = None;
+    let mut edge = 0;
+    for (index, chord) in chords.iter().enumerate() {
+        if chord.start_ms != edge {
+            previous = None;
+        }
+        if chord.label == "N" {
+            if chord.evidence_kind != "ambiguous" {
+                previous = None;
+            }
+            result.push(index);
+        } else {
+            if previous.is_none_or(|p| chords[p].label != chord.label) {
+                previous = Some(index);
+            }
+            result.push(previous.unwrap());
+        }
+        edge = chord.end_ms;
+    }
+    result
+}
+
 pub fn readable_chords(chords: &[ChordSegment]) -> Vec<ChordSegment> {
     let mut result: Vec<ChordSegment> = Vec::new();
     let mut i = 0;
@@ -52,6 +78,31 @@ fn extend(left: &mut ChordSegment, right: &ChordSegment) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shared_cue_cases_preserve_uncertainty_rests_and_real_changes() {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/chord-cue-cases.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            let input: Vec<ChordSegment> = case["input"].as_array().unwrap().iter().map(|c| serde_json::from_value(serde_json::json!({
+                "start_ms":c[0],"end_ms":c[1],"label":c[2],"evidence_kind":c[3],"root":null,"quality":null,"score":0.8,"engine_version":"test"
+            })).unwrap()).collect();
+            let snapshot = input.clone();
+            assert_eq!(
+                serde_json::json!(chord_representatives(&input)),
+                case["expected"],
+                "{}",
+                case["name"]
+            );
+            let timeline = readable_chords(&input);
+            for unknown in input.iter().filter(|c| c.label == "N") {
+                assert!(timeline.iter().any(|c| c.label == "N"
+                    && c.evidence_kind == unknown.evidence_kind
+                    && c.start_ms <= unknown.start_ms
+                    && c.end_ms >= unknown.end_ms));
+            }
+            assert_eq!(input, snapshot);
+        }
+    }
     #[test]
     fn shared_cleanup_cases_preserve_real_changes_rests_and_source_data() {
         let cases: serde_json::Value =

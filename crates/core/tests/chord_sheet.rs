@@ -84,6 +84,22 @@ fn reads_word_timing_from_whisper_full_json() {
     assert_eq!(lyrics[0].words[2].start_char, 6);
     assert_eq!(lyrics[0].words[2].start_ms, 2600);
 }
+
+#[test]
+fn txt_does_not_repeat_fm_after_a_long_uncertain_interval() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/repeated-fm.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let mut song = store.create_song("Guía", "local").unwrap();
+    song.duration_ms = 12000;
+    song.lyrics = serde_json::from_value(fixture["lyrics"].clone()).unwrap();
+    song.chords = serde_json::from_value(fixture["chords"].clone()).unwrap();
+    assert_eq!(
+        mis_acordes_core::sheet::render(&song),
+        fixture["expected_text"].as_str().unwrap()
+    );
+}
 #[test]
 fn invalid_word_anchor_cannot_be_saved() {
     let dir = tempfile::tempdir().unwrap();

@@ -1,0 +1,138 @@
+{
+  "lyrics": [
+    {
+      "start_ms": 2000,
+      "end_ms": 9000,
+      "text": "Amor, es tan corto el cariño",
+      "words": [
+        {
+          "text": "Amor,",
+          "start_ms": 2340,
+          "end_ms": 3740,
+          "start_char": 0,
+          "end_char": 5
+        },
+        {
+          "text": "es",
+          "start_ms": 3740,
+          "end_ms": 4320,
+          "start_char": 6,
+          "end_char": 8
+        },
+        {
+          "text": "tan",
+          "start_ms": 4320,
+          "end_ms": 5190,
+          "start_char": 9,
+          "end_char": 12
+        },
+        {
+          "text": "corto",
+          "start_ms": 5190,
+          "end_ms": 6640,
+          "start_char": 13,
+          "end_char": 18
+        },
+        {
+          "text": "el",
+          "start_ms": 6640,
+          "end_ms": 7220,
+          "start_char": 19,
+          "end_char": 21
+        },
+        {
+          "text": "cariño",
+          "start_ms": 7220,
+          "end_ms": 9000,
+          "start_char": 22,
+          "end_char": 28
+        }
+      ]
+    },
+    { "start_ms": 9000, "end_ms": 12000, "text": "Sigue mi voz" }
+  ],
+  "chords": [
+    {
+      "start_ms": 1935,
+      "end_ms": 2585,
+      "label": "G",
+      "root": 7,
+      "quality": "major",
+      "score": 0.65,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 2585,
+      "end_ms": 3050,
+      "label": "N",
+      "root": null,
+      "quality": null,
+      "score": 0.38,
+      "evidence_kind": "ambiguous",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 3050,
+      "end_ms": 6765,
+      "label": "F",
+      "root": 5,
+      "quality": "major",
+      "score": 0.69,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 6765,
+      "end_ms": 7136,
+      "label": "N",
+      "root": null,
+      "quality": null,
+      "score": 0.32,
+      "evidence_kind": "ambiguous",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 7136,
+      "end_ms": 7322,
+      "label": "Fm",
+      "root": 5,
+      "quality": "minor",
+      "score": 0.64,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 7322,
+      "end_ms": 8808,
+      "label": "N",
+      "root": null,
+      "quality": null,
+      "score": 0.36,
+      "evidence_kind": "ambiguous",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 8808,
+      "end_ms": 9180,
+      "label": "Fm",
+      "root": 5,
+      "quality": "minor",
+      "score": 0.72,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    },
+    {
+      "start_ms": 9180,
+      "end_ms": 12000,
+      "label": "C",
+      "root": 0,
+      "quality": "major",
+      "score": 0.64,
+      "evidence_kind": "harmonic",
+      "engine_version": "fixture"
+    }
+  ],
+  "expected_row_labels": [["G", "F", "Fm"], ["C"]],
+  "expected_text": "G F                Fm\nAmor, es tan corto el cariño\n\nC\nSigue mi voz\n\n"
+}

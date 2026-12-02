@@ -6,7 +6,7 @@ import { activeAt } from "./timeline";
 import clean from "../../fixtures/clean-chords.json";
 import complete from "../../fixtures/complete-phrase.json";
 
-it("chooses the current phrase instead of all carried copies of a held chord", () => {
+it("keeps following a held chord at its original position across phrase boundaries", () => {
   const chords = readableChords(clean.chords);
   const rows = sheetLines(clean.lyrics, chords);
   expect(currentChordPosition(rows, activeAt(chords, 900), 900)).toEqual({
@@ -20,7 +20,7 @@ it("chooses the current phrase instead of all carried copies of a held chord", (
     chord: 0,
   });
   expect(currentChordPosition(rows, activeAt(chords, 1800), 1800)).toEqual({
-    line: 1,
+    line: 0,
     word: 0,
     chord: 0,
   });
