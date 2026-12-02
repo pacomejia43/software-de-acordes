@@ -42,13 +42,15 @@ impl Service {
             (&mut settings.ytdlp_path, "yt-dlp"),
             (&mut settings.deno_path, "deno"),
         ] {
-            if target.is_empty() {
-                *target = find_tool(runtime, name)
-                    .map(|p| p.to_string_lossy().into_owned())
-                    .unwrap_or_default();
+            if target.is_empty() || !Path::new(target).is_file() {
+                if let Some(found) = find_tool(runtime, name) {
+                    *target = found.to_string_lossy().into_owned();
+                }
             }
         }
-        if settings.model_path.is_empty() {
+        if settings.model_path.is_empty()
+            || lyrics::validate_model(Path::new(&settings.model_path)).is_err()
+        {
             for path in [
                 root.join("models/ggml-small.bin"),
                 runtime.join("models/ggml-small.bin"),
@@ -65,12 +67,7 @@ impl Service {
         }
         store.save_settings(&settings)?;
         let pending = root.join("pending-job.json");
-        let recovery_notice = if pending.is_file() {
-            let _ = std::fs::remove_file(&pending);
-            Some("El análisis anterior se interrumpió. La canción y sus revisiones están guardadas; puedes volver a analizarla.".into())
-        } else {
-            None
-        };
+        let recovery_notice = recover_interrupted(&store, &pending);
         Ok(Self {
             store,
             active: Mutex::new(None),
@@ -285,8 +282,9 @@ impl Service {
                 0.94,
                 "Guardando el resultado en la biblioteca local",
             );
-            let waveform = waveform(&harmony).unwrap_or_default();
+            let waveform = waveform(&harmony, &job.cancel)?;
             let hash = std::fs::read_to_string(dir.join("source.sha256")).unwrap_or_default();
+            check()?;
             std::fs::rename(&playback, dir.join("playback.wav"))?;
             self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"waveform":waveform,"experimental":true})})
         })();
@@ -352,19 +350,21 @@ impl Service {
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let song = self.store.create_song(
-            &title,
-            &source.file_name().unwrap_or_default().to_string_lossy(),
-        )?;
-        let dir = self.store.song_dir(&song.id)?;
+        let staged = tempfile::Builder::new()
+            .prefix(".import-")
+            .tempdir_in(&self.store.root)?;
         let hash = media::copy_with_hash(
             source,
-            &dir.join("source"),
+            &staged.path().join("source"),
             MAX_SOURCE_BYTES,
             &AtomicBool::new(false),
         )?;
-        std::fs::write(dir.join("source.sha256"), hash)?;
-        Ok(song)
+        std::fs::write(staged.path().join("source.sha256"), hash)?;
+        self.store.create_prepared_song(
+            &title,
+            &source.file_name().unwrap_or_default().to_string_lossy(),
+            staged.path(),
+        )
     }
 
     pub fn import_youtube(&self, url: &str) -> Result<SongDocument> {
@@ -381,18 +381,66 @@ impl Service {
 
     pub fn import_model(&self, path: &Path) -> Result<Settings> {
         lyrics::validate_model(path)?;
+        let staged = tempfile::Builder::new()
+            .prefix(".model-import-")
+            .tempdir_in(self.store.root.join("models"))?;
+        let candidate = staged.path().join(
+            path.file_name()
+                .context("El modelo no tiene nombre de archivo.")?,
+        );
+        let hash = media::copy_with_hash(
+            path,
+            &candidate,
+            4 * 1024 * 1024 * 1024,
+            &AtomicBool::new(false),
+        )?;
+        lyrics::validate_model(&candidate)?;
+        let known_name = path
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("ggml-small.bin"));
+        if known_name {
+            anyhow::ensure!(
+                hash == lyrics::SMALL_MODEL_SHA256,
+                "El SHA-256 del modelo small no coincide. Se conservó el modelo instalado."
+            );
+        }
+        if hash != lyrics::SMALL_MODEL_SHA256 {
+            let settings = self.store.settings()?;
+            anyhow::ensure!(
+                Path::new(&settings.whisper_path).is_file(),
+                "Configura Whisper local para verificar este modelo antes de importarlo."
+            );
+            let audio = staged.path().join("model-check.wav");
+            let mut wav = hound::WavWriter::create(
+                &audio,
+                hound::WavSpec {
+                    channels: 1,
+                    sample_rate: 16000,
+                    bits_per_sample: 16,
+                    sample_format: hound::SampleFormat::Int,
+                },
+            )?;
+            for _ in 0..16000 {
+                wav.write_sample(0i16)?;
+            }
+            wav.finalize()?;
+            lyrics::transcribe(
+                Path::new(&settings.whisper_path),
+                &candidate,
+                &audio,
+                staged.path(),
+                1000,
+                "auto",
+                2,
+                &AtomicBool::new(false),
+            )
+            .context("Whisper no pudo leer el modelo. Se conservó el modelo instalado.")?;
+        }
         let destination = self.store.root.join("models").join(
             path.file_name()
                 .context("El modelo no tiene nombre de archivo.")?,
         );
-        if path != destination {
-            media::copy_with_hash(
-                path,
-                &destination,
-                4 * 1024 * 1024 * 1024,
-                &AtomicBool::new(false),
-            )?;
-        }
+        std::fs::rename(candidate, &destination)?;
         let mut settings = self.store.settings()?;
         settings.model_path = destination.to_string_lossy().into_owned();
         self.store.save_settings(&settings)?;
@@ -477,11 +525,70 @@ fn find_tool(runtime: &Path, name: &str) -> Option<PathBuf> {
     })
 }
 
-fn waveform(path: &Path) -> Result<Vec<f32>> {
+fn recover_interrupted(store: &Store, pending: &Path) -> Option<String> {
+    let result = (|| -> Result<bool> {
+        let mut recovered = false;
+        for (root, prefix) in [
+            (&store.root, ".import-"),
+            (&store.root.join("models"), ".model-import-"),
+        ] {
+            for entry in std::fs::read_dir(root)? {
+                let entry = entry?;
+                if entry.file_name().to_string_lossy().starts_with(prefix)
+                    && entry.file_type()?.is_dir()
+                {
+                    remove_owned_directory(root, &entry.path())?;
+                    recovered = true;
+                }
+            }
+        }
+        if pending.is_file() {
+            let job: Progress = serde_json::from_slice(&std::fs::read(pending)?)?;
+            let dir = store.song_dir(&job.song_id)?.canonicalize()?;
+            anyhow::ensure!(
+                dir.parent() == Some(store.root.join("songs").canonicalize()?.as_path()),
+                "El directorio de recuperación está fuera de la biblioteca."
+            );
+            for entry in std::fs::read_dir(&dir)? {
+                let entry = entry?;
+                if entry.file_name().to_string_lossy().starts_with(".work-")
+                    && entry.file_type()?.is_dir()
+                {
+                    remove_owned_directory(&dir, &entry.path())?;
+                }
+            }
+            std::fs::remove_file(pending)?;
+            recovered = true;
+        }
+        Ok(recovered)
+    })();
+    match result{Ok(true)=>Some("Se recuperó un trabajo interrumpido y se limpiaron sus temporales. Puedes volver a analizar la canción; sus revisiones y original se conservaron.".into()),Ok(false)=>None,Err(e)=>Some(format!("El análisis anterior se interrumpió. No se pudo completar la limpieza de temporales: {e:#}"))}
+}
+
+fn remove_owned_directory(root: &Path, target: &Path) -> Result<()> {
+    anyhow::ensure!(
+        !std::fs::symlink_metadata(target)?.file_type().is_symlink(),
+        "No se elimina un enlace durante la recuperación."
+    );
+    let root = root.canonicalize()?;
+    let target = target.canonicalize()?;
+    anyhow::ensure!(
+        target.parent() == Some(root.as_path()),
+        "El temporal está fuera del directorio esperado."
+    );
+    std::fs::remove_dir_all(target)?;
+    Ok(())
+}
+
+fn waveform(path: &Path, cancel: &AtomicBool) -> Result<Vec<f32>> {
+    anyhow::ensure!(!cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
     let mut wav = hound::WavReader::open(path)?;
     let total = wav.duration() as usize;
     let mut out = vec![0.0f32; 320];
     for (i, sample) in wav.samples::<i16>().enumerate() {
+        if i % 4096 == 0 {
+            anyhow::ensure!(!cancel.load(Ordering::Relaxed), "Trabajo cancelado.");
+        }
         let value = (sample? as f32 / 32768.0).abs();
         let index = (i * 320 / total.max(1)).min(319);
         out[index] = out[index].max(value);

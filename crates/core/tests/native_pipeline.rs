@@ -115,3 +115,35 @@ fn cancels_running_native_process_without_waiting_for_audio_duration() {
         .contains("cancelado"));
     assert!(start.elapsed() < Duration::from_secs(4));
 }
+
+#[test]
+#[ignore = "requires actual local FFmpeg runtime"]
+fn cancellation_at_saving_does_not_commit_a_new_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let svc = Service::new(&dir.path().join("data"), &runtime()).unwrap();
+    let file = dir.path().join("silence.wav");
+    let mut wav = hound::WavWriter::create(
+        &file,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 22050,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .unwrap();
+    for _ in 0..44100 {
+        wav.write_sample(0i16).unwrap();
+    }
+    wav.finalize().unwrap();
+    let song = svc.import_file(&file).unwrap();
+    let job = svc.begin_job(&song.id).unwrap();
+    let result = svc.run_job(&job.job_id, false, &|p| {
+        if p.stage == "saving" {
+            svc.cancel(&p.job_id).unwrap();
+        }
+    });
+    assert!(result.is_err());
+    assert_eq!(svc.store.load_song(&song.id).unwrap().revision, 0);
+    assert!(svc.current_job().unwrap().is_none());
+}

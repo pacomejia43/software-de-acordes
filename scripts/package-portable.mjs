@@ -1,36 +1,62 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-const root = path.resolve(import.meta.dirname, "..");
-const output = path.join(
-  root,
-  "release",
-  `${process.platform}-${process.arch}`,
-);
-await fs.mkdir(output, { recursive: true });
-const executable = path.join(
-  root,
-  "target/release",
-  process.platform === "win32" ? "mis-acordes.exe" : "mis-acordes",
-);
-await fs.copyFile(
-  executable,
-  path.join(
-    output,
-    process.platform === "win32" ? "Mis Acordes.exe" : "mis-acordes",
-  ),
-);
-await fs.cp(path.join(root, ".local/runtime"), path.join(output, "runtime"), {
-  recursive: true,
-});
-if (!process.argv.includes("--without-model")) {
-  const model = path.join(root, ".local/models/ggml-small.bin");
-  await fs.access(model);
-  await fs.mkdir(path.join(output, "models"), { recursive: true });
-  await fs.copyFile(model, path.join(output, "models/ggml-small.bin"));
+import { execFileSync } from "node:child_process";
+import { portableLayout } from "./portable-layout.mjs";
+export async function packagePortable({
+  root = path.resolve(import.meta.dirname, ".."),
+  platform = process.platform,
+  arch = process.arch,
+  withModel = true,
+} = {}) {
+  const layout = portableLayout(root, platform, arch);
+  const { output, executable, resources, archive } = layout;
+  await fs.mkdir(path.dirname(executable), { recursive: true });
+  await fs.mkdir(resources, { recursive: true });
+  await fs.copyFile(
+    path.join(
+      root,
+      "target/release",
+      platform === "win32" ? "mis-acordes.exe" : "mis-acordes",
+    ),
+    executable,
+  );
+  if (platform !== "win32") await fs.chmod(executable, 0o755);
+  await fs.cp(
+    path.join(root, ".local/runtime"),
+    path.join(resources, "runtime"),
+    { recursive: true },
+  );
+  if (withModel) {
+    await fs.mkdir(path.join(resources, "models"), { recursive: true });
+    await fs.copyFile(
+      path.join(root, ".local/models/ggml-small.bin"),
+      path.join(resources, "models/ggml-small.bin"),
+    );
+  }
+  for (const file of ["README.md", "THIRD_PARTY.md", "LICENSE"])
+    await fs.copyFile(path.join(root, file), path.join(output, file));
+  if (platform === "darwin") {
+    await fs.copyFile(
+      path.join(root, "src-tauri/icons/icon.icns"),
+      path.join(resources, "icon.icns"),
+    );
+    const plist =
+      '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>mis-acordes</string><key>CFBundleIdentifier</key><string>dev.rm.mis-acordes</string><key>CFBundleName</key><string>Mis Acordes</string><key>CFBundleDisplayName</key><string>Mis Acordes</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>0.1.0</string><key>CFBundleVersion</key><string>1</string><key>CFBundleIconFile</key><string>icon.icns</string><key>LSMinimumSystemVersion</key><string>12.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>';
+    await fs.writeFile(path.join(path.dirname(resources), "Info.plist"), plist);
+  }
+  if (archive)
+    execFileSync(
+      "tar",
+      ["-czf", archive, "-C", path.dirname(output), path.basename(output)],
+      { windowsHide: true, stdio: "pipe" },
+    );
+  return layout;
 }
-await fs.copyFile(path.join(root, "README.md"), path.join(output, "README.md"));
-await fs.copyFile(
-  path.join(root, "THIRD_PARTY.md"),
-  path.join(output, "THIRD_PARTY.md"),
-);
-console.log(`Portable development build: ${output}`);
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  const result = await packagePortable({
+    withModel: !process.argv.includes("--without-model"),
+  });
+  console.log(
+    `Portable development build: ${result.output}${result.archive ? `\nArchive: ${result.archive}` : ""}`,
+  );
+}

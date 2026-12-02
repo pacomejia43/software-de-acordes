@@ -1,6 +1,8 @@
 use crate::model::{LyricSegment, LyricWord};
 use anyhow::{Context, Result};
 use std::{io::Read, path::Path, sync::atomic::AtomicBool};
+pub const SMALL_MODEL_SHA256: &str =
+    "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b";
 
 pub fn parse_whisper_json(
     value: &serde_json::Value,
@@ -58,11 +60,43 @@ pub fn validate_model(path: &Path) -> Result<()> {
         meta.is_file() && meta.len() > 10 * 1024 * 1024 && meta.len() < 4 * 1024 * 1024 * 1024,
         "El archivo no es un modelo Whisper GGML compatible."
     );
+    if path
+        .file_name()
+        .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("ggml-small.bin"))
+    {
+        anyhow::ensure!(
+            meta.len() == 487601967,
+            "El modelo small está incompleto o no corresponde al archivo esperado."
+        );
+    }
     let mut magic = [0u8; 4];
     std::fs::File::open(path)?.read_exact(&mut magic)?;
     anyhow::ensure!(
         magic == [0x6c, 0x6d, 0x67, 0x67],
         "El modelo debe estar en formato GGML de whisper.cpp (no .pt ni GGUF)."
+    );
+    let mut file = std::fs::File::open(path)?;
+    let mut header = [0u8; 48];
+    file.read_exact(&mut header)?;
+    let h: Vec<i32> = header[4..]
+        .chunks_exact(4)
+        .map(|b| i32::from_le_bytes(b.try_into().expect("four bytes")))
+        .collect();
+    anyhow::ensure!(
+        (50000..=52500).contains(&h[0])
+            && h[1] > 0
+            && h[1] <= 3000
+            && h[2] > 0
+            && h[2] <= 2048
+            && h[2] % 64 == 0
+            && h[3] == h[2] / 64
+            && (1..=64).contains(&h[4])
+            && h[5] == 448
+            && h[6] == h[2]
+            && h[7] == h[3]
+            && (1..=64).contains(&h[8])
+            && [80, 128].contains(&h[9]),
+        "La cabecera no corresponde a un modelo Whisper compatible."
     );
     Ok(())
 }

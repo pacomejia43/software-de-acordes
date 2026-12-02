@@ -12,3 +12,4 @@
 Thumbs.db
 src-tauri/gen/
 graphify-out/.*
+graphify-out/cache/

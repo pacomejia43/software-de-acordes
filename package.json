@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "tsc -b && vite build",
     "test": "vitest run",
+    "test:packaging": "node --test scripts/portable-layout.test.mjs scripts/package-portable.test.mjs",
     "tauri": "tauri",
     "desktop": "tauri dev",
     "desktop:build": "tauri build --no-bundle",

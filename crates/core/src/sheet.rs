@@ -18,7 +18,7 @@ pub fn word_spans(text: &str) -> Vec<(usize, String)> {
     out
 }
 fn is_heading(text: &str) -> bool {
-    let text = text.trim().trim_end_matches(':');
+    let text = text.trim().trim_end_matches(|c| c == ':' || c == '.');
     [
         "CORO",
         "ESTROFA",
@@ -102,7 +102,14 @@ pub fn render(song: &SongDocument) -> String {
                 offset += line.chars().count() + 1;
                 continue;
             }
-            if is_heading(line) {
+            let has_chord = anchors.iter().any(|a| {
+                a.as_ref().is_some_and(|a| {
+                    a.lyric_index == index
+                        && a.char_index >= offset
+                        && a.char_index < offset + line.chars().count()
+                })
+            });
+            if is_heading(line) && !has_chord {
                 out.push_str(line);
                 out.push('\n');
                 offset += line.chars().count() + 1;

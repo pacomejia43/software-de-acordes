@@ -164,7 +164,11 @@ if (!(await exists(deno))) {
 }
 const licenses = path.join(runtime, "licenses");
 await fs.mkdir(licenses, { recursive: true });
-for(const font of ['dm-sans','dm-serif-display','ibm-plex-mono']){const source=path.join(root,'node_modules/@fontsource',font,'LICENSE');if(await exists(source))await fs.copyFile(source,path.join(licenses,`${font}-OFL.txt`));}
+for (const font of ["dm-sans", "dm-serif-display", "ibm-plex-mono"]) {
+  const source = path.join(root, "node_modules/@fontsource", font, "LICENSE");
+  if (await exists(source))
+    await fs.copyFile(source, path.join(licenses, `${font}-OFL.txt`));
+}
 for (const [name, url] of [
   [
     "whisper.cpp-MIT.txt",

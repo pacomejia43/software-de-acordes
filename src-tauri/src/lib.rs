@@ -157,11 +157,14 @@ pub fn run() {
             let root = std::env::var_os("MIS_ACORDES_DATA_DIR")
                 .map(PathBuf::from)
                 .unwrap_or(app.path().app_data_dir()?);
-            let resource = app.path().resource_dir()?;
             let runtime = std::env::var_os("MIS_ACORDES_RUNTIME_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| {
-                    let bundled = resource.join("runtime");
+                    let bundled = mis_acordes_core::runtime::resolve_runtime(
+                        &std::env::current_exe().unwrap_or_default(),
+                        || app.path().resource_dir().map_err(Into::into),
+                    )
+                    .unwrap_or_default();
                     if bundled.is_dir() {
                         return bundled;
                     }
@@ -197,21 +200,29 @@ pub fn run() {
                 let service = window.state::<AppService>();
                 if service.current_job().ok().flatten().is_some() {
                     api.prevent_close();
-                    service.cancel_all();
-                    let service = service.inner().clone();
-                    let handle = window.app_handle().clone();
-                    std::thread::spawn(move || {
-                        for _ in 0..200 {
-                            if service.current_job().ok().flatten().is_none() {
-                                handle.exit(0);
-                                return;
-                            }
-                            std::thread::sleep(std::time::Duration::from_millis(25));
-                        }
-                    });
+                    close_when_idle(window.app_handle().clone(), service.inner().clone());
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("No se pudo iniciar Mis Acordes");
+        .build(tauri::generate_context!())
+        .expect("No se pudo iniciar Mis Acordes")
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested { api, .. } = event {
+                let service = app.state::<AppService>();
+                if service.current_job().ok().flatten().is_some() {
+                    api.prevent_exit();
+                    close_when_idle(app.clone(), service.inner().clone());
+                }
+            }
+        });
+}
+
+fn close_when_idle(app: tauri::AppHandle, service: AppService) {
+    service.cancel_all();
+    std::thread::spawn(move || {
+        while service.current_job().ok().flatten().is_some() {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        app.exit(0);
+    });
 }

@@ -24,6 +24,8 @@ El modo sin conexión está activo inicialmente. Para un enlace de YouTube, habi
 - El detector es experimental: pasó señales controladas, pero no dispone todavía de un corpus de canciones con acordes de referencia revisados por una persona. No se afirma una precisión porcentual en canciones reales.
 - Se probó el ejecutable en Windows. Hay código y matriz de compilación para Linux x64 y macOS Intel/Apple Silicon; esas compilaciones no se han ejecutado en este equipo Windows. Los paquetes Unix preparados desde FFmpeg del sistema pueden necesitar sus bibliotecas compartidas y no se consideran distribuciones autónomas certificadas.
 
+El empaquetador genera una carpeta portable en Windows, un archivo `tar.gz` en Linux y un `.app` dentro de un `tar.gz` en macOS. Los archivos tar conservan los permisos de ejecución en transferencias y en los artefactos de CI. El programa busca primero herramientas junto al ejecutable y después en los recursos del bundle; vuelve a localizar las rutas guardadas que dejaron de existir al mover el paquete.
+
 ## Desarrollar
 
 Requiere Rust estable, Node 22.19 o posterior, FFmpeg/ffprobe, Deno y los requisitos nativos de Tauri. En Linux se usan las dependencias de WebKitGTK 4.1; en macOS, Xcode Command Line Tools y CMake. El script de preparación compila Whisper CPU estático en macOS/Linux; Windows usa los binarios oficiales de whisper.cpp b5907.
@@ -41,6 +43,7 @@ El script de preparación necesita red explícitamente para obtener herramientas
 ```text
 cargo test -p mis-acordes-core
 npm test
+npm run test:packaging
 npm run build
 cargo build -p mis-acordes --release --locked
 node scripts/package-portable.mjs
@@ -57,6 +60,8 @@ Arquitectura: `crates/core/` (análisis, procesos y SQLite), `src-tauri/` (IPC y
 ## Datos y privacidad
 
 Los originales se copian a la biblioteca y nunca se modifican. SQLite guarda documentos JSON y revisiones en transacciones; el audio se procesa con archivos temporales. Cancelar detiene el grupo de procesos; un reinicio deja el trabajo disponible para reintentar. FFmpeg/ffprobe solo admiten protocolos de archivo y tubería al preparar medios locales. El frontend no tiene un ejecutor de shell genérico.
+
+La importación de modelos valida su cabecera; el small conocido debe coincidir además con su SHA-256. Otros modelos se prueban con Whisper antes de reemplazar un archivo instalado. La recuperación limpia únicamente temporales dentro del directorio administrado, conservando originales y revisiones.
 
 Sin un modelo de letra válido, se conservan los acordes y se muestra un aviso. Los resultados automáticos de canto y armonía pueden necesitar corrección manual.
 

@@ -80,3 +80,23 @@ fn reanalysis_preserves_the_lyric_text_referenced_by_manual_word_positions() {
     assert_eq!(next.effective_lyrics()[0].text, "Yo no sé");
     assert_eq!(next.lyrics[0].text, "Una transcripción distinta");
 }
+
+#[test]
+fn export_does_not_drop_a_chord_anchored_to_a_section_heading() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for heading in ["CORO", "CORO."] {
+        let mut song = store.create_song("Prueba", "local").unwrap();
+        song.duration_ms = 1000;
+        song.lyrics = serde_json::from_value(
+            serde_json::json!([{"start_ms":0,"end_ms":1000,"text":heading}]),
+        )
+        .unwrap();
+        song.chords=serde_json::from_value(serde_json::json!([{"start_ms":0,"end_ms":1000,"label":"F","root":null,"quality":null,"score":0.0,"evidence_kind":"manual","engine_version":"test","lyric_anchor":{"lyric_index":0,"char_index":0}}])).unwrap();
+        assert!(
+            export_text(&song).contains(&format!("F\n{heading}\n")),
+            "{}",
+            export_text(&song)
+        );
+    }
+}

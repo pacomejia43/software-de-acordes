@@ -42,6 +42,28 @@ impl Store {
     }
 
     pub fn create_song(&self, title: &str, source: &str) -> Result<SongDocument> {
+        self.register_song(title, source, None)
+    }
+
+    pub fn create_prepared_song(
+        &self,
+        title: &str,
+        source: &str,
+        prepared: &Path,
+    ) -> Result<SongDocument> {
+        anyhow::ensure!(
+            prepared.canonicalize()?.parent() == Some(self.root.canonicalize()?.as_path()),
+            "La importación temporal está fuera de la biblioteca."
+        );
+        self.register_song(title, source, Some(prepared))
+    }
+
+    fn register_song(
+        &self,
+        title: &str,
+        source: &str,
+        prepared: Option<&Path>,
+    ) -> Result<SongDocument> {
         anyhow::ensure!(
             !title.trim().is_empty() && title.len() <= 1024,
             "El título no es válido."
@@ -62,7 +84,11 @@ impl Store {
             warnings: vec![],
             analysis: serde_json::json!({}),
         };
-        std::fs::create_dir_all(self.song_dir(&song.id)?)?;
+        if let Some(prepared) = prepared {
+            std::fs::rename(prepared, self.song_dir(&song.id)?)?;
+        } else {
+            std::fs::create_dir_all(self.song_dir(&song.id)?)?;
+        }
         self.connection()?.execute(
             "INSERT INTO songs(id,document) VALUES(?1,?2)",
             params![song.id, serde_json::to_string(&song)?],

@@ -1,0 +1,50 @@
+# Verificación de Mis Acordes — 2026-12-01
+
+Primera implementación funcional de Tauri/Rust verificada en Windows x64. Se mantiene la detección musical como experimental y la validación nativa de Linux/macOS como pendiente.
+
+## Evidencia final
+
+- `cargo test --workspace --locked --quiet`: **24 pruebas de núcleo aprobadas**, más los targets Tauri/CLI compilados; tres integraciones nativas se ejecutan aparte.
+- `MIS_ACORDES_TEST_RUNTIME=... cargo test -p mis-acordes-core --test native_pipeline -- --ignored`: **3/3**. Conversión FFmpeg real, preservación de acordes/correcciones sin modelo, cancelación del proceso y cancelación justo al guardar sin crear una revisión.
+- `npm test`: **8/8**. Límites de intervalos, estrofas/instrumentales, palabras Unicode, anclajes automáticos/manuales y seguimiento de letra independiente del acorde.
+- `npm run test:packaging`: **3/3**. Layout `.app`/Resources, archivo tar Unix y estructura efectiva después de extraer archivos de prueba; los permisos Unix se comprueban cuando la prueba corre en Unix.
+- `npm run build` y `cargo build -p mis-acordes --release`: aprobados.
+- `scripts/verify-native.mjs` sobre **`release/win32-x64/Mis Acordes.exe`**, con directorio de trabajo fuera del proyecto y sin sustituir el runtime: **14/14 comprobaciones reales**. Resultado copiado en `docs/verification/native-windows.json`.
+
+Las 14 comprobaciones incluyen inicio real de Tauri, herramientas/modelo incluidos, verificación de checksum antes de importar el modelo, importación/conversión/detección, reproducción y seek de audio local, correcciones conservando originales, reabrir/exportar, fallo de modelo sin pérdida, acordes azules encima de palabras monoespaciadas, recolocación manual persistida, ASR real en español con tiempos por palabra y cancelación de Whisper conservando la revisión previa. No se observaron peticiones externas de la interfaz ni errores JavaScript.
+
+La letra española de prueba se sintetizó localmente con una voz SAPI de Windows; sirve para comprobar ASR y sincronización, no para medir precisión en canto. La muestra `jfk.wav` de whisper.cpp también se transcribió realmente con small. En la descarga YouTube se procesó Big Buck Bunny (`aqz-KE-bpKQ`): audio de **634578 ms** y **600 intervalos** musicales. Esa cifra describe el recorrido técnico y no certifica que los acordes sean correctos.
+
+El modelo small multilingüe incluido tiene SHA-256 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`. Las herramientas tienen inventario de versión, tamaño y hash en `release/win32-x64/runtime/manifest.json`.
+
+## Revisión independiente y correcciones
+
+Un revisor independiente examinó `bc19cac..fc8cbc4` y encontró un P1 y siete P2. Se reprodujeron los fallos materiales con pruebas y se corrigieron en una sola ronda:
+
+1. Resolución del runtime antes de consultar recursos específicos de plataforma; `.app` macOS y tar Unix para conservar permisos.
+2. Cancelación cooperativa durante el cálculo de waveform y antes de publicar/guardar; cierre que espera al trabajo sin abandonar a los cinco segundos.
+3. Preparar y verificar la copia local antes de publicar una canción en el catálogo.
+4. Validar cabecera y checksum small; probar otros modelos con Whisper antes de reemplazar el instalado.
+5. Conservar acordes colocados sobre rótulos como CORO también en TXT y reconocer rótulos con punto.
+6. Indicar la frase activa aunque no cambie el acorde o solo exista letra.
+7. Reubicar preferencias que apuntaban a una carpeta portable ya movida.
+8. Limpiar temporales interrumpidos con límites de directorio explícitos, preservando originales y documentos.
+
+Los fallos de regresión se observaron antes de corregirlos. Las pruebas del paquete extraído complementan la comprobación del ejecutable en `target/release`. No quedaron hallazgos menores deliberadamente aplazados en esa revisión. No se hizo una segunda revisión de autoría independiente; las correcciones se comprobaron con regresiones y la suite completa.
+
+## Decisiones durante ejecución
+
+- Repositorio nuevo en la ruta elegida, rama `codex/local-desktop`; no existía otra rama de producto que necesitara worktree. Un futuro colaborador puede crear otro checkout.
+- Comandos y seguimiento con PowerShell/ledger propio, evitando los ayudantes Bash/Git de los skills para respetar AGENTS.md. Sin cambio de comportamiento del producto.
+- Los tiempos de palabra se estiman localmente y las posiciones manuales usan índices de caracteres Unicode. Las voces cantadas difíciles pueden requerir recolocación manual.
+- FFmpeg del sistema en Unix puede requerir bibliotecas compartidas. No se afirma que esos paquetes sean autónomos hasta verificarlos en cada sistema objetivo.
+- No se publicaron repositorio ni instaladores y se conserva la rama local con sus commits; no hay una rama base previa a la que integrar este proyecto nuevo.
+
+## Límites de la comprobación
+
+- No hay cinco extractos de canciones reales con acordes/tiempos de referencia revisados por una persona. La precisión musical y en canto sigue sin cuantificarse; las señales controladas no sustituyen ese corpus.
+- No se ejecutaron aplicaciones nativas en Linux/macOS ni se publicó la matriz GitHub Actions. Su código y empaquetado están preparados y los layouts se probaron con fixtures, pero falta la ejecución en esos equipos.
+- Se automatizaron rutas IPC reales de selección/guardado; no los clics físicos en diálogos del sistema operativo.
+- El equipo conservó conexión durante las pruebas. El análisis usa motores/archivos locales y protocolos de archivo/tubería; la captura de red de la interfaz registró cero solicitudes externas. No se modificó el firewall ni la red global del equipo para esta comprobación.
+- La carpeta portable Windows necesita WebView2 instalado. La configuración del instalador incluye la opción offline, pero el instalador firmado no se ha generado/publicado.
+- Graphify contiene el mapa del diseño inicial; su informe no se presenta como un mapa actualizado de símbolos de la implementación.

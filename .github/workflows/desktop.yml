@@ -39,6 +39,7 @@ jobs:
       - run: npm ci
       - run: node scripts/prepare-runtime.mjs
       - run: npm test
+      - run: npm run test:packaging
       - run: npm run build
       - run: cargo test --workspace --locked
       - run: cargo build -p mis-acordes --release --locked
@@ -48,6 +49,12 @@ jobs:
           cargo test -p mis-acordes-core --test native_pipeline -- --ignored
       - run: node scripts/package-portable.mjs --without-model
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
         with:
           name: mis-acordes-${{ matrix.os }}
-          path: release/
+          path: release/win32-x64/
+      - uses: actions/upload-artifact@v4
+        if: runner.os != 'Windows'
+        with:
+          name: mis-acordes-${{ matrix.os }}
+          path: release/*.tar.gz

@@ -10,6 +10,7 @@ const runId = Date.now().toString();
 const dataDir = path.join(root, ".local", `native-verification-${runId}`);
 const output = path.join(root, "test-results", `native-${runId}`);
 const runtime = path.join(root, ".local/runtime");
+const verifyBundled = process.env.MIS_ACORDES_VERIFY_BUNDLED === "1";
 const executable =
   process.env.MIS_ACORDES_TEST_EXECUTABLE ??
   path.join(
@@ -24,12 +25,14 @@ const input = await generateFixture(
 );
 const stderr = await fs.open(path.join(output, "application.log"), "w");
 const child = spawn(executable, [], {
-  cwd: root,
+  cwd: verifyBundled ? (process.env.TEMP ?? path.dirname(executable)) : root,
   windowsHide: true,
   env: {
     ...process.env,
     MIS_ACORDES_DATA_DIR: dataDir,
-    MIS_ACORDES_RUNTIME_DIR: runtime,
+    ...(verifyBundled
+      ? { MIS_ACORDES_RUNTIME_DIR: undefined }
+      : { MIS_ACORDES_RUNTIME_DIR: runtime }),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=http://localhost:${port}`,
     WEBVIEW2_USER_DATA_FOLDER: path.join(dataDir, "webview"),
   },
@@ -82,6 +85,23 @@ try {
     "Real Tauri bootstrap and local dependencies",
     bootstrap.diagnostics.tools.map((t) => t.name),
   );
+  if (verifyBundled) {
+    const base = path.dirname(executable).toLowerCase();
+    assert(
+      bootstrap.diagnostics.tools.every((t) =>
+        t.path.toLowerCase().startsWith(base),
+      ),
+    );
+    assert(bootstrap.settings.model_path.toLowerCase().startsWith(base));
+    check(
+      "Portable runtime and model resolve outside the project working directory",
+    );
+  }
+  const importedModel = await invoke("import_model", {
+    path: bootstrap.settings.model_path,
+  });
+  assert(importedModel.model_path.startsWith(dataDir));
+  check("Known Whisper model is checksum verified before import");
   await page.screenshot({ path: path.join(output, "01-library.png") });
   const song = await invoke("import_file", { path: input });
   await page.reload();

@@ -1029,6 +1029,12 @@ button svg {
   white-space: pre;
   color: #171b20;
 }
+.current-lyric .sheet-word-text {
+  text-decoration: underline;
+  text-decoration-color: #d5dff1;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
 .sheet-stanza-break {
   height: 18px;
 }

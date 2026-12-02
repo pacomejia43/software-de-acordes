@@ -17,6 +17,7 @@ export function ChordSheet({
 }) {
   const lines = useMemo(() => sheetLines(lyrics, chords), [lyrics, chords]);
   const active = activeAt(chords, time);
+  const currentLyric = activeAt(lyrics, time);
   const instrumental = useMemo(
     () => chords.filter((c) => c.label !== "N" && !chordAnchor(c, lyrics)),
     [lyrics, chords],
@@ -34,7 +35,11 @@ export function ChordSheet({
         ) : (
           <div
             key={i}
-            className={`sheet-line ${line.kind === "section" ? "sheet-section-label" : ""} ${i > 0 && line.lyric_index !== lines[i - 1].lyric_index ? "sheet-new-phrase" : ""}`}
+            data-lyric-index={line.lyric_index}
+            aria-current={
+              lyrics[line.lyric_index] === currentLyric ? "true" : undefined
+            }
+            className={`sheet-line ${lyrics[line.lyric_index] === currentLyric ? "current-lyric" : ""} ${line.kind === "section" ? "sheet-section-label" : ""} ${i > 0 && line.lyric_index !== lines[i - 1].lyric_index ? "sheet-new-phrase" : ""}`}
           >
             {line.words.map((word, j) => (
               <Fragment key={j}>
