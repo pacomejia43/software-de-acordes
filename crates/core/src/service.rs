@@ -167,10 +167,21 @@ impl Service {
                     work.path(),
                     &job.cancel,
                 )?;
-                let hash =
-                    media::copy_with_hash(&downloaded, &source, MAX_SOURCE_BYTES, &job.cancel)?;
+                let staged_metadata = work.path().join("youtube.json");
+                std::fs::write(&staged_metadata, serde_json::to_vec(&downloaded.metadata)?)?;
+                std::fs::rename(staged_metadata, dir.join("youtube.json"))?;
+                let hash = media::copy_with_hash(
+                    &downloaded.path,
+                    &source,
+                    MAX_SOURCE_BYTES,
+                    &job.cancel,
+                )?;
                 std::fs::write(dir.join("source.sha256"), hash)?;
             }
+            let youtube = std::fs::read(dir.join("youtube.json"))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                .and_then(|value| media::youtube_metadata(&value, &song.source).ok());
             check()?;
             emit("preparing", 0.12, "Comprobando y preparando el audio");
             let probed = media::probe(
@@ -286,7 +297,7 @@ impl Service {
             let hash = std::fs::read_to_string(dir.join("source.sha256")).unwrap_or_default();
             check()?;
             std::fs::rename(&playback, dir.join("playback.wav"))?;
-            self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"waveform":waveform,"experimental":true})})
+            self.store.save_analysis(&song.id,AnalysisResult{duration_ms,lyrics:transcription,chords:detected,warnings,analysis:serde_json::json!({"run_id":job_id,"chord_engine":chords::ENGINE,"transcriber":"whisper.cpp-cpu","model":Path::new(&settings.model_path).file_name().unwrap_or_default().to_string_lossy(),"language":settings.language,"with_lyrics":with_lyrics,"source_sha256":hash,"youtube":youtube,"waveform":waveform,"experimental":true})})
         })();
         match &result {
             Ok(song) => emit(

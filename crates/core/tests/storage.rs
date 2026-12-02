@@ -122,3 +122,44 @@ fn reanalysis_keeps_edited_revision_and_does_not_overwrite_corrections() {
     assert_eq!(next.edits.lyrics.unwrap()[0].text, "Mi corrección");
     assert!(store.revisions(&song.id).unwrap().contains(&edit.revision));
 }
+
+#[test]
+fn youtube_title_survives_export_reopen_and_offline_reanalysis() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store
+        .create_song(
+            "YouTube · jfKfPfyJRdk",
+            "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+        )
+        .unwrap();
+    let mut result = analysis();
+    result.analysis["youtube"] =
+        serde_json::json!({"id":"jfKfPfyJRdk", "title":"Mi canción \"en vivo\" 🎸"});
+    let saved = store.save_analysis(&song.id, result).unwrap();
+    assert_eq!(saved.title, "Mi canción \"en vivo\" 🎸");
+    assert!(mis_acordes_core::store::export_text(&saved).starts_with("Mi canción \"en vivo\" 🎸\n"));
+    drop(store);
+    let reopened = Store::open(dir.path()).unwrap();
+    assert_eq!(reopened.load_song(&song.id).unwrap().title, saved.title);
+    let again = reopened.save_analysis(&song.id, analysis()).unwrap();
+    assert_eq!(again.title, saved.title);
+}
+
+#[test]
+fn youtube_metadata_does_not_replace_a_custom_title_or_accept_another_video() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for (title, id, incoming) in [
+        ("Mi título", "jfKfPfyJRdk", "Título del video"),
+        ("YouTube · jfKfPfyJRdk", "aqz-KE-bpKQ", "Otro video"),
+        ("YouTube · jfKfPfyJRdk", "jfKfPfyJRdk", "   "),
+    ] {
+        let song = store
+            .create_song(title, "https://www.youtube.com/watch?v=jfKfPfyJRdk")
+            .unwrap();
+        let mut result = analysis();
+        result.analysis["youtube"] = serde_json::json!({"id":id,"title":incoming});
+        assert_eq!(store.save_analysis(&song.id, result).unwrap().title, title);
+    }
+}

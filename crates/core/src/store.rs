@@ -162,6 +162,12 @@ impl Store {
     pub fn save_analysis(&self, id: &str, result: AnalysisResult) -> Result<SongDocument> {
         validate_segments(result.duration_ms, &result.lyrics, &result.chords)?;
         self.update(id, None, |song| {
+            if let Some(video) = result.analysis.get("youtube")
+                .and_then(|value| crate::media::youtube_metadata(value, &song.source).ok()) {
+                if song.title == format!("YouTube · {}", video.id) {
+                    song.title = video.title;
+                }
+            }
             if song.duration_ms != 0 && song.duration_ms != result.duration_ms {
                 song.edits = Edits::default();
                 song.warnings = vec!["La duración cambió; las correcciones anteriores se conservan en el historial de revisiones.".into()];

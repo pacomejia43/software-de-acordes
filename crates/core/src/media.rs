@@ -10,6 +10,43 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub struct YoutubeMetadata {
+    pub id: String,
+    pub title: String,
+}
+
+pub struct DownloadedMedia {
+    pub path: PathBuf,
+    pub metadata: YoutubeMetadata,
+}
+
+pub fn youtube_metadata(value: &serde_json::Value, url: &str) -> Result<YoutubeMetadata> {
+    let url = validate_youtube_url(url)?;
+    let id = value["id"]
+        .as_str()
+        .context("Falta el ID del video descargado.")?;
+    anyhow::ensure!(
+        url.ends_with(&format!("v={id}")),
+        "Los metadatos corresponden a otro video."
+    );
+    let title: String = value["title"]
+        .as_str()
+        .context("Falta el título del video.")?
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    anyhow::ensure!(
+        !title.is_empty() && title.len() <= 1024,
+        "El título del video no es válido."
+    );
+    Ok(YoutubeMetadata {
+        id: id.into(),
+        title,
+    })
+}
+
 pub fn validate_youtube_url(input: &str) -> Result<String> {
     let url = url::Url::parse(input.trim()).context("Introduce un enlace HTTPS de YouTube.")?;
     anyhow::ensure!(
@@ -175,7 +212,7 @@ pub fn download(
     url: &str,
     cwd: &Path,
     cancel: &AtomicBool,
-) -> Result<PathBuf> {
+) -> Result<DownloadedMedia> {
     let url = validate_youtube_url(url)?;
     let args = vec![
         "--ignore-config".into(),
@@ -186,6 +223,10 @@ pub fn download(
         "--no-progress".into(),
         "--no-warnings".into(),
         "--no-update".into(),
+        "--no-simulate".into(),
+        "--print-to-file".into(),
+        "after_move:{\"id\":%(id)j,\"title\":%(title)j,\"path\":%(filepath)j}".into(),
+        "download-result.json".into(),
         "--socket-timeout".into(),
         "30".into(),
         "--retries".into(),
@@ -201,18 +242,28 @@ pub fn download(
         "-o".into(),
         "download.%(ext)s".into(),
         "--".into(),
-        url,
+        url.clone(),
     ];
     run_tool(ytdlp, &args, cwd, cancel)
         .context("No se pudo descargar el video. Puedes importar un archivo local.")?;
-    std::fs::read_dir(cwd)?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .find(|p| {
-            p.is_file()
-                && p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with("download."))
-                && !p.to_string_lossy().ends_with(".part")
-        })
-        .context("La descarga no produjo un archivo de audio.")
+    let value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(cwd.join("download-result.json"))?)
+            .context("No se pudieron leer los metadatos de la descarga.")?;
+    let metadata = youtube_metadata(&value, &url)?;
+    let path = cwd
+        .join(
+            value["path"]
+                .as_str()
+                .context("La descarga no indicó el archivo de audio.")?,
+        )
+        .canonicalize()?;
+    anyhow::ensure!(
+        path.is_file()
+            && path.parent() == Some(cwd.canonicalize()?.as_path())
+            && path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("download.")),
+        "La descarga no produjo un archivo de audio dentro de su carpeta temporal."
+    );
+    Ok(DownloadedMedia { path, metadata })
 }

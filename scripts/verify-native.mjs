@@ -540,6 +540,65 @@ try {
       },
     );
   }
+  if (process.env.MIS_ACORDES_TEST_YOUTUBE_CACHE) {
+    const cache = process.env.MIS_ACORDES_TEST_YOUTUBE_CACHE;
+    const metadata = JSON.parse(
+      await fs.readFile(path.join(cache, "youtube.json"), "utf8"),
+    );
+    bootstrap = await invoke("get_bootstrap");
+    await invoke("save_settings", {
+      settings: { ...bootstrap.settings, offline: false },
+    });
+    const video = await invoke("import_youtube", {
+      url: `https://www.youtube.com/watch?v=${metadata.id}`,
+    });
+    const destination = path.join(dataDir, "songs", video.id);
+    // The fixture comes from a separately verified real yt-dlp download.
+    for (const file of ["source", "source.sha256", "youtube.json"]) {
+      await fs.copyFile(path.join(cache, file), path.join(destination, file));
+    }
+    await invoke("save_settings", {
+      settings: { ...bootstrap.settings, offline: true },
+    });
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.locator(".song-item").filter({ hasText: video.title }).click();
+    await page
+      .getByRole("checkbox", { name: "También transcribir la letra" })
+      .uncheck();
+    await page
+      .getByRole("button", { name: "Analizar canción", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Reproducir", exact: true })
+      .waitFor({ timeout: 60000 });
+    await page
+      .getByRole("heading", { name: metadata.title, exact: true })
+      .waitFor();
+    const titled = await invoke("get_song", { id: video.id });
+    assert.equal(titled.title, metadata.title);
+    assert.equal(
+      await page
+        .locator(".song-item")
+        .filter({ hasText: metadata.title })
+        .count(),
+      1,
+    );
+    await invoke("export_song", {
+      id: video.id,
+      format: "txt",
+      destination: path.join(output, "YouTube title.txt"),
+    });
+    assert(
+      (
+        await fs.readFile(path.join(output, "YouTube title.txt"), "utf8")
+      ).startsWith(`${metadata.title}\n`),
+    );
+    check(
+      "YouTube metadata replaces the video ID in the native heading, library and export offline",
+      { title: titled.title },
+    );
+  }
   assert.equal(external.length, 0);
   assert.equal(errors.length, 0);
   check("Bundled UI has no external requests or page errors");
