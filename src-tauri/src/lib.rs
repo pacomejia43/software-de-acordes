@@ -269,6 +269,13 @@ fn get_audio_path(
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 #[tauri::command]
+async fn publish_song(id: String, service: State<'_, AppService>) -> Reply<String> {
+    let service = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || service.publish_song(&id).map_err(error))
+        .await
+        .map_err(error)?
+}
+#[tauri::command]
 async fn export_song(
     id: String,
     format: String,
@@ -345,6 +352,7 @@ pub fn run() {
             import_model,
             get_audio_path,
             export_song,
+            publish_song,
             register_close_guard,
             answer_close_request
         ])

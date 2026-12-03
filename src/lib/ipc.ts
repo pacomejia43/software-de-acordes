@@ -48,6 +48,7 @@ export const api = {
   },
   export: (id: string, format: string, destination: string) =>
     invoke<void>("export_song", { id, format, destination }),
+  publish: (id: string) => invoke<string>("publish_song", { id }),
   revisions: (id: string) => invoke<number[]>("get_revisions", { id }),
   revision: (id: string, revision: number) =>
     invoke<SongDocument>("get_revision", { id, revision }),

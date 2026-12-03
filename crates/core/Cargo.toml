@@ -16,6 +16,7 @@ sha2 = "0.10"
 hound = "3.5"
 rustfft = "6.4"
 url = "2"
+ureq = { version = "2", features = ["json"] }
 fs2 = "0.4"
 regex = "1"
 printpdf = { version = "0.7", default-features = false }

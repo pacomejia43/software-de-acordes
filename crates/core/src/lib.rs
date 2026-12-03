@@ -7,6 +7,7 @@ pub mod model;
 pub mod notation;
 pub mod practice;
 pub mod process;
+pub mod publish;
 pub mod runtime;
 pub mod separation;
 pub mod service;

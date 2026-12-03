@@ -54,6 +54,10 @@ pub struct Settings {
     pub separate_sources: bool,
     pub separator_path: String,
     pub threads: usize,
+    /// Base URL of the band viewer (e.g. https://mis-acordes.vercel.app).
+    pub publish_url: String,
+    /// Secret that authorizes publishing songs to the viewer.
+    pub publish_key: String,
 }
 
 impl Default for Settings {
@@ -70,6 +74,8 @@ impl Default for Settings {
             separate_sources: false,
             separator_path: String::new(),
             threads: effective_transcription_threads(8),
+            publish_url: String::new(),
+            publish_key: String::new(),
         }
     }
 }

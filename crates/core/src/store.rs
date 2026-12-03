@@ -361,6 +361,7 @@ impl Store {
                         .all(|b| b.is_ascii_lowercase() || b == b'-')),
             "El idioma no es válido."
         );
+        crate::publish::validate_target(&settings.publish_url)?;
         self.connection()?.execute("INSERT INTO preferences(key,value) VALUES('settings',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [serde_json::to_string(settings)?])?;
         Ok(())
     }

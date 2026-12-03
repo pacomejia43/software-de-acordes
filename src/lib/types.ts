@@ -90,6 +90,8 @@ export interface Settings {
   separate_sources: boolean;
   separator_path: string;
   threads: number;
+  publish_url: string;
+  publish_key: string;
 }
 export interface ToolStatus {
   name: string;

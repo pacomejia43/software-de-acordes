@@ -24,6 +24,7 @@ import {
   Plus,
   Crosshair,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
@@ -366,6 +367,17 @@ export function SongWorkspace({
       notify(String(e), true);
     }
   };
+  const publishSong = async () => {
+    if (practice.pending) {
+      notify("Guarda la práctica antes de publicar.", true);
+      return;
+    }
+    try {
+      notify(await api.publish(song.id));
+    } catch (e) {
+      notify(String(e), true);
+    }
+  };
   const changePractice = (next: typeof practice.settings) => {
     if (
       next.loop_enabled !== practice.settings.loop_enabled ||
@@ -494,6 +506,14 @@ export function SongWorkspace({
                 {exportFormat === "chordpro"
                   ? "ChordPro"
                   : exportFormat.toUpperCase()}
+              </button>
+              <button
+                className="button"
+                onClick={() => void publishSong()}
+                disabled={dirty}
+                title="Enviar letra y acordes al visor de la banda"
+              >
+                <Upload size={18} /> Publicar
               </button>
             </>
           )}

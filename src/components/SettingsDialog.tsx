@@ -115,8 +115,8 @@ export function SettingsDialog({
               Sin conexión
             </label>
             <p className="setting-note">
-              Deshabilita las descargas de YouTube. El análisis siempre es
-              local.
+              Deshabilita las descargas de YouTube y la publicación al visor de
+              la banda. El análisis siempre es local.
             </p>
           </section>
           <section className="setting-section">
@@ -164,6 +164,37 @@ export function SettingsDialog({
                 <FolderOpen size={18} /> Elegir carpeta
               </button>
             </div>
+          </section>
+          <section className="setting-section">
+            <h3>Visor de la banda</h3>
+            <p className="setting-note">
+              Publicar envía solo letra, acordes y tiempos; nunca el audio.
+              Requiere desactivar «Sin conexión».
+            </p>
+            <label className="field-label">
+              Dirección del visor
+              <input
+                className="text-input"
+                type="url"
+                placeholder="https://tu-banda.vercel.app"
+                value={draft.publish_url}
+                onChange={(e) =>
+                  setDraft({ ...draft, publish_url: e.target.value })
+                }
+              />
+            </label>
+            <label className="field-label">
+              Llave de publicación
+              <input
+                className="text-input"
+                type="password"
+                autoComplete="off"
+                value={draft.publish_key}
+                onChange={(e) =>
+                  setDraft({ ...draft, publish_key: e.target.value })
+                }
+              />
+            </label>
           </section>
           <section className="setting-section">
             <h3>Transcripción</h3>

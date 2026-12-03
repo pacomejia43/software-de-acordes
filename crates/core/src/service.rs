@@ -586,6 +586,17 @@ impl Service {
         )
     }
 
+    /// Sends the reading data (never the audio) to the band viewer.
+    pub fn publish_song(&self, id: &str) -> Result<String> {
+        let settings = self.store.settings()?;
+        anyhow::ensure!(
+            !settings.offline,
+            "Desactiva el modo sin conexión en Ajustes para publicar."
+        );
+        let song = self.store.load_song(id)?;
+        crate::publish::publish(&settings, &song)
+    }
+
     pub fn import_youtube(&self, url: &str) -> Result<SongDocument> {
         anyhow::ensure!(
             !self.store.settings()?.offline,
