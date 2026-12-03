@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { respond } from "./runtime";
+import { respond } from "./runtime.js";
 
 createServer(async (req, res) => {
   const out = await respond(req);

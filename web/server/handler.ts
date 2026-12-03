@@ -1,13 +1,13 @@
-import { LIMITS } from "../shared/model";
+import { LIMITS } from "../shared/model.js";
 import {
   ValidationError,
   parseNoteInput,
   parseSetlist,
   parseSong,
   validId,
-} from "../shared/validate";
-import { issueToken, same, validToken } from "./auth";
-import { summary, type Store } from "./store";
+} from "../shared/validate.js";
+import { issueToken, same, validToken } from "./auth.js";
+import { summary, type Store } from "./store.js";
 
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 export const LOGIN_MAX_PER_IP = 8;

@@ -10,7 +10,7 @@ import {
   type Setlist,
   type SharedPractice,
   type SharedSong,
-} from "./model";
+} from "./model.js";
 
 export class ValidationError extends Error {}
 

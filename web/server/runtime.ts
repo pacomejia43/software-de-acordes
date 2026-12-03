@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
-import { LIMITS } from "../shared/model";
-import { handle, type Env, type Res } from "./handler";
-import { MemoryStore, type Store } from "./store";
+import { LIMITS } from "../shared/model.js";
+import { handle, type Env, type Res } from "./handler.js";
+import { MemoryStore, type Store } from "./store.js";
 
 let cached: Store | null = null;
 export async function store(): Promise<Store> {
@@ -12,7 +12,7 @@ export async function store(): Promise<Store> {
       throw new Error("Falta DATABASE_URL: conecta la base de datos Neon.");
     return (cached = new MemoryStore());
   }
-  const { NeonStore } = await import("./neon");
+  const { NeonStore } = await import("./neon.js");
   return (cached = new NeonStore(url));
 }
 

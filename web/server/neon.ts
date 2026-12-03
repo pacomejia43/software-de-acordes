@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
-import type { Note, Setlist, SharedSong, SongSummary } from "../shared/model";
-import type { Store } from "./store";
+import type { Note, Setlist, SharedSong, SongSummary } from "../shared/model.js";
+import type { Store } from "./store.js";
 
 /** Postgres (Neon, free tier). Songs are small JSON documents; no audio. */
 export class NeonStore implements Store {

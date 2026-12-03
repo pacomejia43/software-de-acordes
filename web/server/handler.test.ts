@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { handle, type Env } from "./handler";
-import { MemoryStore } from "./store";
+import { handle, type Env } from "./handler.js";
+import { MemoryStore } from "./store.js";
 
 const song = {
   title: "Prueba",

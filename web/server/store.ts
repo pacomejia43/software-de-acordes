@@ -1,4 +1,4 @@
-import type { Note, Setlist, SharedSong, SongSummary } from "../shared/model";
+import type { Note, Setlist, SharedSong, SongSummary } from "../shared/model.js";
 
 export interface Store {
   listSongs(): Promise<SongSummary[]>;
