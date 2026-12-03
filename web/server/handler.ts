@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { LIMITS } from "../shared/model";
 import {
   ValidationError,
@@ -7,13 +6,19 @@ import {
   parseSong,
   validId,
 } from "../shared/validate";
+import { issueToken, same, validToken } from "./auth";
 import { summary, type Store } from "./store";
+
+export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+export const LOGIN_MAX_PER_IP = 8;
+export const LOGIN_MAX_TOTAL = 60;
 
 export interface Req {
   method: string;
   path: string;
   headers: Record<string, string | undefined>;
   body: unknown;
+  ip?: string;
 }
 export interface Res {
   status: number;
@@ -22,19 +27,12 @@ export interface Res {
 export interface Env {
   /** Required to publish or delete songs from the desktop app. */
   PUBLISH_KEY?: string;
-  /** Optional secret in the band link; when set, reading and notes need it. */
-  BAND_TOKEN?: string;
+  /** PIN or password the band types once per device. Unset = open (dev only). */
+  BAND_PIN?: string;
 }
 
 const json = (status: number, body: unknown): Res => ({ status, body });
 const fail = (status: number, error: string): Res => json(status, { error });
-
-function same(a: string | undefined, b: string) {
-  if (!a) return false;
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-}
 
 export async function handle(
   req: Req,
@@ -54,8 +52,30 @@ export async function handle(
         return fail(503, "La publicación no está configurada en el servidor.");
       if (!same(req.headers["x-publish-key"], env.PUBLISH_KEY))
         return fail(401, "Llave de publicación incorrecta.");
-    } else if (env.BAND_TOKEN && !same(req.headers["x-band-token"], env.BAND_TOKEN)) {
-      return fail(401, "Enlace de la banda no válido.");
+    } else if (area === "session" && method === "GET") {
+      return json(200, { pin_required: !!env.BAND_PIN });
+    } else if (area === "login" && method === "POST") {
+      if (!env.BAND_PIN || !env.PUBLISH_KEY)
+        return fail(503, "El acceso con PIN no está configurado en el servidor.");
+      const ip = (req.ip ?? "desconocida").slice(0, 64);
+      const [mine, all] = await Promise.all([
+        store.countAttempt(`ip:${ip}`, now, LOGIN_WINDOW_MS),
+        store.countAttempt("all", now, LOGIN_WINDOW_MS),
+      ]);
+      if (mine > LOGIN_MAX_PER_IP || all > LOGIN_MAX_TOTAL)
+        return fail(429, "Demasiados intentos. Espera unos minutos.");
+      const pin = (req.body as { pin?: unknown } | null)?.pin;
+      if (typeof pin !== "string" || !same(pin, env.BAND_PIN))
+        return fail(401, "PIN incorrecto.");
+      return json(200, issueToken(env.BAND_PIN, env.PUBLISH_KEY, now));
+    } else if (
+      env.BAND_PIN &&
+      !(
+        env.PUBLISH_KEY &&
+        validToken(req.headers["x-band-token"], env.BAND_PIN, env.PUBLISH_KEY, now)
+      )
+    ) {
+      return fail(401, "Escribe el PIN de la banda.");
     }
 
     if (area === "songs" && !id && method === "GET")

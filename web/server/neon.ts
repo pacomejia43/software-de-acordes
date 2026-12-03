@@ -22,6 +22,8 @@ export class NeonStore implements Store {
         id text PRIMARY KEY, song_id text NOT NULL, at_ms bigint NOT NULL,
         created_at bigint NOT NULL, data jsonb NOT NULL)`;
       await sql`CREATE INDEX IF NOT EXISTS notes_song_idx ON notes (song_id)`;
+      await sql`CREATE TABLE IF NOT EXISTS login_attempts (
+        key text PRIMARY KEY, count int NOT NULL, window_start bigint NOT NULL)`;
       await sql`CREATE TABLE IF NOT EXISTS setlists (
         id text PRIMARY KEY, name text NOT NULL, data jsonb NOT NULL)`;
     })().catch((e) => {
@@ -101,5 +103,15 @@ export class NeonStore implements Store {
     const rows = await this
       .sql`DELETE FROM setlists WHERE id = ${id} RETURNING id`;
     return rows.length > 0;
+  }
+  async countAttempt(key: string, now: number, windowMs: number) {
+    await this.init();
+    const rows = await this.sql`INSERT INTO login_attempts (key, count, window_start)
+      VALUES (${key}, 1, ${now})
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN login_attempts.window_start <= ${now - windowMs} THEN 1 ELSE login_attempts.count + 1 END,
+        window_start = CASE WHEN login_attempts.window_start <= ${now - windowMs} THEN ${now} ELSE login_attempts.window_start END
+      RETURNING count`;
+    return Number(rows[0].count);
   }
 }

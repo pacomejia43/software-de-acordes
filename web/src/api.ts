@@ -5,17 +5,11 @@ import type {
   SongSummary,
 } from "../shared/model";
 
-const TOKEN_KEY = "visor.band-token";
+const TOKEN_KEY = "visor.session";
+export const AUTH_EVENT = "visor-auth-required";
 
-/** The band link may carry ?b=TOKEN; keep it so the app keeps working. */
-export function adoptBandToken() {
-  const url = new URL(location.href);
-  const token = url.searchParams.get("b");
-  if (!token) return;
-  localStorage.setItem(TOKEN_KEY, token);
-  url.searchParams.delete("b");
-  history.replaceState(null, "", url.pathname + url.search + url.hash);
-}
+export const hasSession = () => !!localStorage.getItem(TOKEN_KEY);
+export const clearSession = () => localStorage.removeItem(TOKEN_KEY);
 
 export class ApiError extends Error {
   constructor(
@@ -42,6 +36,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new ApiError("Sin conexión con el servidor.", 0);
   }
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401 && path !== "/login") {
+    clearSession();
+    dispatchEvent(new Event(AUTH_EVENT));
+  }
   if (!response.ok)
     throw new ApiError(
       (data as { error?: string }).error ?? "Error del servidor.",
@@ -51,6 +49,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
+  /** Public: tells whether the server asks for the band PIN. */
+  session: () => call<{ pin_required: boolean }>("GET", "/session"),
+  login: async (pin: string) => {
+    const result = await call<{ token: string }>("POST", "/login", { pin });
+    localStorage.setItem(TOKEN_KEY, result.token);
+  },
   songs: () => call<SongSummary[]>("GET", "/songs"),
   song: (id: string) => call<SharedSong>("GET", `/songs/${id}`),
   notes: (id: string) => call<Note[]>("GET", `/songs/${id}/notes`),

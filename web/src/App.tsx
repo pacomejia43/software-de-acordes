@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Setlist } from "../shared/model";
-import { api } from "./api";
+import { AUTH_EVENT, api, hasSession } from "./api";
+import { PinGate } from "./PinGate";
 import { Library } from "./Library";
 import { useRole } from "./prefs";
 import { RolePicker } from "./RolePicker";
@@ -38,10 +39,30 @@ export function App() {
   const [route, go] = useRoute();
   const [picking, setPicking] = useState(false);
   const [lists, setLists] = useState<Setlist[]>([]);
+  // "checking" until the server says whether a PIN is needed.
+  const [locked, setLocked] = useState<"checking" | boolean>("checking");
 
   useEffect(() => {
-    api.setlists().then(setLists, () => undefined);
-  }, [route.page]);
+    let cancelled = false;
+    api.session().then(
+      (s) => !cancelled && setLocked(s.pin_required && !hasSession()),
+      // Offline: trust a previous sign-in so the band can still read songs.
+      () => !cancelled && setLocked(false),
+    );
+    const on = () => setLocked(true);
+    addEventListener(AUTH_EVENT, on);
+    return () => {
+      cancelled = true;
+      removeEventListener(AUTH_EVENT, on);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (locked === false) api.setlists().then(setLists, () => undefined);
+  }, [route.page, locked]);
+
+  if (locked === "checking") return <main className="screen" aria-busy="true" />;
+  if (locked) return <PinGate onDone={() => setLocked(false)} />;
 
   if (!role || picking)
     return (

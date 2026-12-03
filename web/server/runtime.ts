@@ -19,7 +19,7 @@ export async function store(): Promise<Store> {
 export function env(): Env {
   return {
     PUBLISH_KEY: process.env.PUBLISH_KEY,
-    BAND_TOKEN: process.env.BAND_TOKEN,
+    BAND_PIN: process.env.BAND_PIN,
   };
 }
 
@@ -56,6 +56,7 @@ export async function respond(req: IncomingMessage): Promise<Res> {
       path: new URL(req.url ?? "/", "http://x").pathname,
       headers,
       body,
+      ip: headers["x-forwarded-for"]?.split(",")[0].trim(),
     },
     await store(),
     env(),

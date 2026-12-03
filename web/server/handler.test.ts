@@ -127,12 +127,42 @@ describe("setlists", () => {
   });
 });
 
-describe("enlace de la banda", () => {
-  const guarded: Env = { PUBLISH_KEY: "llave", BAND_TOKEN: "secreto" };
-  it("protege lectura y notas cuando está configurado", async () => {
+describe("PIN de la banda", () => {
+  const guarded: Env = { PUBLISH_KEY: "llave", BAND_PIN: "482913" };
+  const login = (pin: string, ip = "1.1.1.1", at = 1000) =>
+    handle({ method: "POST", path: "/api/login", body: { pin }, headers: {}, ip }, store, guarded, at);
+
+  it("anuncia si se necesita PIN", async () => {
+    expect((await call("GET", "/api/session", null, {}, guarded)).body).toEqual({ pin_required: true });
+    expect((await call("GET", "/api/session", null, {}, env)).body).toEqual({ pin_required: false });
+  });
+  it("sin sesión no deja leer ni escribir; con sesión sí", async () => {
     expect((await call("GET", "/api/songs", null, {}, guarded)).status).toBe(401);
+    expect((await call("GET", "/api/setlists", null, { "x-band-token": "1.abc" }, guarded)).status).toBe(401);
+    const ok = await login("482913");
+    expect(ok.status).toBe(200);
+    const { token } = ok.body as { token: string };
+    expect((await call("GET", "/api/songs", null, { "x-band-token": token }, guarded)).status).toBe(200);
+    expect((await call("GET", "/api/songs", null, { "x-band-token": token + "0" }, guarded)).status).toBe(401);
+  });
+  it("rechaza PIN incorrecto y sesiones vencidas o de otro PIN", async () => {
+    expect((await login("000000")).status).toBe(401);
+    const { token } = (await login("482913")).body as { token: string };
+    const later = 1000 + 31 * 24 * 3600 * 1000;
     expect(
-      (await call("GET", "/api/songs", null, { "x-band-token": "secreto" }, guarded)).status,
-    ).toBe(200);
+      (await handle({ method: "GET", path: "/api/songs", body: null, headers: { "x-band-token": token } }, store, guarded, later)).status,
+    ).toBe(401);
+    const changed: Env = { ...guarded, BAND_PIN: "999999" };
+    expect((await call("GET", "/api/songs", null, { "x-band-token": token }, changed)).status).toBe(401);
+  });
+  it("limita los intentos por IP y se recupera pasada la ventana", async () => {
+    for (let i = 0; i < 8; i++) expect((await login("000000", "9.9.9.9")).status).toBe(401);
+    expect((await login("482913", "9.9.9.9")).status).toBe(429);
+    expect((await login("482913", "8.8.8.8")).status).toBe(200);
+    expect((await login("482913", "9.9.9.9", 1000 + 16 * 60 * 1000)).status).toBe(200);
+  });
+  it("la llave de publicación sigue siendo independiente del PIN", async () => {
+    expect((await call("PUT", "/api/songs/s1", song, { "x-publish-key": "llave" }, guarded)).status).toBe(200);
+    expect((await call("PUT", "/api/songs/s1", song, { "x-band-token": "x" }, guarded)).status).toBe(401);
   });
 });

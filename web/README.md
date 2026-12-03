@@ -10,8 +10,9 @@ cada dispositivo guarda su propia copia (botón «Cargar audio»). Sin audio, la
 2. En *Storage* (Marketplace) conecta **Neon Postgres** (plan gratuito). Define `DATABASE_URL` en el proyecto.
 3. Variables de entorno:
    - `PUBLISH_KEY` (obligatoria): secreto largo y aleatorio que autoriza publicar desde el escritorio.
-   - `BAND_TOKEN` (recomendada): secreto en el enlace de la banda. Con ella, solo quien abra
-     `https://TU-DOMINIO/?b=TOKEN` puede leer canciones y escribir notas. Sin ella, cualquiera con la dirección puede.
+   - `BAND_PIN` (obligatoria en producción): PIN o contraseña de la banda. Se pide una vez por dispositivo y
+     la sesión dura 30 días. Usa al menos 6 caracteres. Cambiarla cierra todas las sesiones.
+     Tras 8 intentos fallidos desde una misma IP, el acceso se bloquea 15 minutos.
 4. En la app de escritorio: **Ajustes → Visor de la banda** → dirección + `PUBLISH_KEY`, desactiva «Sin conexión»
    y pulsa **Publicar** en la canción.
 
@@ -19,7 +20,7 @@ cada dispositivo guarda su propia copia (botón «Cargar audio»). Sin audio, la
 
 ```sh
 cd web && npm install
-PUBLISH_KEY=llave npm run dev:api   # API en memoria, puerto 3001
+PUBLISH_KEY=llave BAND_PIN=123456 npm run dev:api   # API en memoria, puerto 3001
 npm run dev                         # visor en http://127.0.0.1:5174
 npm test
 ```

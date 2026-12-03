@@ -12,6 +12,8 @@ export interface Store {
   listSetlists(): Promise<Setlist[]>;
   putSetlist(list: Setlist): Promise<void>;
   deleteSetlist(id: string): Promise<boolean>;
+  /** Counts an attempt in a rolling window and returns the new count. */
+  countAttempt(key: string, now: number, windowMs: number): Promise<number>;
 }
 
 export function summary(song: SharedSong): SongSummary {
@@ -71,5 +73,15 @@ export class MemoryStore implements Store {
   }
   async deleteSetlist(id: string) {
     return this.setlists.delete(id);
+  }
+  attempts = new Map<string, { count: number; start: number }>();
+  async countAttempt(key: string, now: number, windowMs: number) {
+    const row = this.attempts.get(key);
+    const next =
+      row && now - row.start < windowMs
+        ? { count: row.count + 1, start: row.start }
+        : { count: 1, start: now };
+    this.attempts.set(key, next);
+    return next.count;
   }
 }

@@ -209,3 +209,5 @@ button.add:hover, button.add:focus-visible { opacity: 1; }
 .order span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 @media (min-width: 700px) { .backdrop { align-items: center; } .dialog { border-radius: 16px; } }
+.pin { width: min(320px, 100%); display: grid; gap: 8px; }
+.pin input { text-align: center; font-size: 1.4rem; letter-spacing: 0.2em; }
