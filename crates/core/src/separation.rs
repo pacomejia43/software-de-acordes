@@ -59,7 +59,7 @@ pub struct Separation {
     pub metadata: serde_json::Value,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct StemTrack {
     pub name: String,
     pub path: String,

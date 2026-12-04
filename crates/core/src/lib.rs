@@ -5,6 +5,7 @@ pub mod lyrics;
 pub mod media;
 pub mod model;
 pub mod notation;
+pub mod pitch;
 pub mod practice;
 pub mod process;
 pub mod publish;

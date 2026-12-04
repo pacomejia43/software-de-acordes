@@ -35,17 +35,20 @@ export const api = {
   ) => call<SongDocument>("save_practice", { id, expectedRevision, settings }),
   estimateTempo: (id: string) => call<TempoEstimate>("estimate_tempo", { id }),
   prepareStems: (id: string) => call<Progress>("prepare_stems", { id }),
-  stemTracks: async (id: string): Promise<StemTrack[]> =>
+  stemTracks: async (id: string, semitones = 0): Promise<StemTrack[]> =>
     (
-      await call<{ name: StemName; path: string }[]>("get_stem_tracks", {
-        id,
-      })
+      await call<{ name: StemName; path: string }[]>(
+        semitones ? "get_transposed_stems" : "get_stem_tracks",
+        semitones ? { id, semitones } : { id },
+      )
     ).map((track) => ({ name: track.name, src: fileSrc(track.path) })),
   settings: (settings: Settings) =>
     call<Settings>("save_settings", { settings }),
   model: (path: string) => call<Settings>("import_model", { path }),
-  audio: async (id: string) => {
-    const path = await call<string | null>("get_audio_path", { id });
+  audio: async (id: string, semitones = 0) => {
+    const path = semitones
+      ? await call<string>("get_transposed_audio", { id, semitones })
+      : await call<string | null>("get_audio_path", { id });
     return path ? fileSrc(path) : null;
   },
   export: (id: string, format: string, destination: string) =>

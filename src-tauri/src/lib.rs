@@ -124,6 +124,48 @@ async fn get_stem_tracks(
     .map_err(error)?
 }
 #[tauri::command]
+async fn get_transposed_audio(
+    id: String,
+    semitones: i8,
+    app: tauri::AppHandle,
+    service: State<'_, AppService>,
+) -> Reply<String> {
+    let service = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = service
+            .transposed_audio(&id, semitones)
+            .map_err(error)?
+            .canonicalize()
+            .map_err(error)?;
+        app.asset_protocol_scope()
+            .allow_file(&path)
+            .map_err(error)?;
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+async fn get_transposed_stems(
+    id: String,
+    semitones: i8,
+    app: tauri::AppHandle,
+    service: State<'_, AppService>,
+) -> Reply<Vec<mis_acordes_core::separation::StemTrack>> {
+    let service = service.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let tracks = service.transposed_stems(&id, semitones).map_err(error)?;
+        for track in &tracks {
+            app.asset_protocol_scope()
+                .allow_file(&track.path)
+                .map_err(error)?;
+        }
+        Ok(tracks)
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
 async fn delete_song(
     id: String,
     expected_revision: u64,
@@ -335,6 +377,8 @@ pub fn run() {
             estimate_tempo,
             prepare_stems,
             get_stem_tracks,
+            get_transposed_audio,
+            get_transposed_stems,
             delete_song,
             start_analysis,
             cancel_analysis,

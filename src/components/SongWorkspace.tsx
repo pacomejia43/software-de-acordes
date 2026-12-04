@@ -27,8 +27,11 @@ import {
   Upload,
   Undo2,
   MousePointer2,
+  Mic,
+  MicOff,
 } from "lucide-react";
 import { api } from "../lib/ipc";
+import { clampShift, formatTone } from "../lib/tone";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import type {
@@ -137,6 +140,20 @@ export function SongWorkspace({
     end_ms: number;
   } | null>(null);
   const practice = usePracticeSettings(song, onSaved);
+  const [voiceOff, setVoiceOff] = useState(false);
+  // El audio se transpone con un pequeño retraso para no procesar cada clic.
+  const [audioShift, setAudioShift] = useState(practice.settings.transpose);
+  const [shiftBusy, setShiftBusy] = useState(false);
+  const resume = useRef<{ time: number; play: boolean } | null>(null);
+  const sourceKey = `${song.id}|${song.audio_path}|${String(song.analysis.run_id)}`;
+  const lastSourceKey = useRef("");
+  useEffect(() => {
+    const id = setTimeout(
+      () => setAudioShift(practice.settings.transpose),
+      700,
+    );
+    return () => clearTimeout(id);
+  }, [practice.settings.transpose]);
   const [barMode, setBarMode] = useState<"waves" | "beats">("waves");
   const [exportFormat, setExportFormat] = useState<
     "txt" | "json" | "pdf" | "chordpro"
@@ -176,6 +193,8 @@ export function SongWorkspace({
     setTracksError(message);
     setMixerEnabled(false);
     setTracks([]);
+    setVoiceOff(false);
+    setStemGains((current) => ({ ...current, vocals: 1 }));
   }, []);
   const mixer = useStemMixer(
     audio,
@@ -205,7 +224,7 @@ export function SongWorkspace({
     }
     setTracksLoading(true);
     void api
-      .stemTracks(song.id)
+      .stemTracks(song.id, audioShift)
       .then((next) => {
         if (alive) setTracks(next);
       })
@@ -225,7 +244,11 @@ export function SongWorkspace({
     cacheKey,
     separation?.practice?.preparation_id,
     song.analysis.run_id,
+    audioShift,
   ]);
+  useEffect(() => {
+    if (voiceOff && tracks.length === 4) setMixerEnabled(true);
+  }, [voiceOff, tracks]);
   useLayoutEffect(
     () => onDirty(dirty || practice.pending),
     [dirty, practice.pending, onDirty],
@@ -242,25 +265,41 @@ export function SongWorkspace({
   }, [song.id, song.revision]); // A revision changes only after a durable save.
   useEffect(() => {
     let alive = true;
-    setAudioError(false);
-    setTime(0);
-    setPlaying(false);
-    setFollowing(true);
+    const shiftOnly = lastSourceKey.current === sourceKey;
+    lastSourceKey.current = sourceKey;
+    if (!shiftOnly) {
+      setAudioError(false);
+      setTime(0);
+      setPlaying(false);
+      setFollowing(true);
+      setVoiceOff(false);
+      setStemGains({ vocals: 1, bass: 1, drums: 1, other: 1 });
+    }
+    setShiftBusy(audioShift !== 0 || shiftOnly);
     void api
-      .audio(song.id)
+      .audio(song.id, audioShift)
       .then((src) => {
-        if (alive) setAudioSource(src);
+        if (!alive) return;
+        const element = audio.current;
+        if (shiftOnly && element)
+          resume.current = {
+            time: element.currentTime,
+            play: !element.paused && !voiceOff,
+          };
+        setAudioSource(src);
       })
       .catch((e) => {
-        if (alive) {
-          setAudioError(true);
-          notify(String(e), true);
-        }
+        if (!alive) return;
+        if (!shiftOnly) setAudioError(true);
+        notify(String(e), true);
+      })
+      .finally(() => {
+        if (alive) setShiftBusy(false);
       });
     return () => {
       alive = false;
     };
-  }, [song.id, song.audio_path, song.analysis.run_id]);
+  }, [sourceKey, audioShift]);
   useEffect(() => {
     if (audio.current) audio.current.playbackRate = rate;
   }, [rate]);
@@ -377,6 +416,42 @@ export function SongWorkspace({
         await audio.current.play();
       } catch (e) {
         notify(`No se pudo reproducir el audio: ${String(e)}`, true);
+      }
+    }
+  };
+  const shiftBy = (delta: number) => {
+    const transpose = clampShift(practice.settings.transpose + delta);
+    if (transpose === practice.settings.transpose) return;
+    changePractice({ ...practice.settings, transpose });
+    void practice.save().catch((e) => notify(String(e), true));
+  };
+  const resetShift = () => {
+    if (!practice.settings.transpose) return;
+    changePractice({ ...practice.settings, transpose: 0 });
+    void practice.save().catch((e) => notify(String(e), true));
+  };
+  const toggleVoice = async () => {
+    if (voiceOff) {
+      setVoiceOff(false);
+      setStemGains((current) => ({ ...current, vocals: 1 }));
+      return;
+    }
+    if (dirty) {
+      notify("Guarda las correcciones antes de separar la voz.", true);
+      return;
+    }
+    setVoiceOff(true);
+    setStemGains((current) => ({ ...current, vocals: 0 }));
+    setTracksRequested(true);
+    if (!cacheKey) {
+      try {
+        setTracksError("");
+        notify("Separando la voz: tarda unos minutos, solo la primera vez.");
+        await onPrepareStems();
+      } catch (e) {
+        setVoiceOff(false);
+        setStemGains((current) => ({ ...current, vocals: 1 }));
+        notify(String(e), true);
       }
     }
   };
@@ -841,6 +916,82 @@ export function SongWorkspace({
                 <option value={1}>1×</option>
                 <option value={1.25}>1.25×</option>
               </select>
+              <div className="tone-row">
+                <div
+                  className="transpose-control"
+                  role="group"
+                  aria-label="Tono de la canción"
+                >
+                  <button
+                    type="button"
+                    aria-label="Bajar un tono"
+                    title="Bajar 1 tono (2 semitonos)"
+                    onClick={() => shiftBy(-2)}
+                  >
+                    −1
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bajar medio tono"
+                    title="Bajar ½ tono (1 semitono)"
+                    onClick={() => shiftBy(-1)}
+                  >
+                    −½
+                  </button>
+                  <button
+                    type="button"
+                    className="transpose-value"
+                    data-testid="transpose-value"
+                    aria-label={`Tono: ${formatTone(practice.settings.transpose)}. Volver al original`}
+                    title="Volver al tono original"
+                    onClick={resetShift}
+                  >
+                    {formatTone(practice.settings.transpose)}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Subir medio tono"
+                    title="Subir ½ tono (1 semitono)"
+                    onClick={() => shiftBy(1)}
+                  >
+                    +½
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Subir un tono"
+                    title="Subir 1 tono (2 semitonos)"
+                    onClick={() => shiftBy(2)}
+                  >
+                    +1
+                  </button>
+                  {(shiftBusy ||
+                    practice.settings.transpose !== audioShift) && (
+                    <span className="transpose-busy" role="status">
+                      <LoaderCircle size={14} className="spin" /> Transponiendo…
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="voice-toggle"
+                  aria-pressed={voiceOff}
+                  aria-label={voiceOff ? "Activar la voz" : "Silenciar la voz"}
+                  title={
+                    cacheKey
+                      ? "Silenciar o activar la voz"
+                      : "Silenciar la voz (la primera vez separa las pistas; tarda unos minutos)"
+                  }
+                  disabled={busy || !audioSource}
+                  onClick={() => void toggleVoice()}
+                >
+                  {voiceOff ? <MicOff size={17} /> : <Mic size={17} />}
+                  {voiceOff && !mixer.ready
+                    ? "Preparando…"
+                    : voiceOff
+                      ? "Voz apagada"
+                      : "Voz"}
+                </button>
+              </div>
               {!!practice.settings.markers.length && (
                 <select
                   className="section-jump"
@@ -880,6 +1031,13 @@ export function SongWorkspace({
               ref={audio}
               src={audioSource ?? undefined}
               preload="metadata"
+              onLoadedMetadata={(e) => {
+                const pending = resume.current;
+                if (!pending) return;
+                resume.current = null;
+                e.currentTarget.currentTime = pending.time;
+                if (pending.play) void e.currentTarget.play().catch(() => {});
+              }}
               onTimeUpdate={(e) => setTime(e.currentTarget.currentTime * 1000)}
               onPlay={() => setPlaying(true)}
               onPause={(event) => {

@@ -1,4 +1,4 @@
-use crate::{chords, lyrics, media, separation, tempo};
+use crate::{chords, lyrics, media, pitch, separation, tempo};
 use crate::{model::*, store::Store};
 use anyhow::{Context, Result};
 use std::{
@@ -220,6 +220,76 @@ impl Service {
             &self.separation_cache_dir(false)?,
             identity,
         )
+    }
+
+    fn pitch_dir(&self, id: &str) -> Result<PathBuf> {
+        Ok(self.store.song_dir(id)?.join("pitch"))
+    }
+
+    /// Mezcla completa transpuesta. Con 0 semitonos devuelve el audio original.
+    pub fn transposed_audio(&self, id: &str, semitones: i8) -> Result<PathBuf> {
+        let song = self.store.load_song(id)?;
+        let playback = self.local_playback(&song)?;
+        if semitones == 0 {
+            return Ok(playback);
+        }
+        let settings = self.store.settings()?;
+        pitch::shifted(
+            Path::new(&settings.ffmpeg_path),
+            &playback,
+            &self.pitch_dir(id)?,
+            "mix",
+            semitones,
+            pitch::Material::Voice,
+            &AtomicBool::new(false),
+        )
+    }
+
+    /// Pistas transpuestas: voz con formantes conservados, bajo y resto afinados;
+    /// la batería no cambia de tono.
+    pub fn transposed_stems(&self, id: &str, semitones: i8) -> Result<Vec<separation::StemTrack>> {
+        let tracks = self.stem_tracks(id)?;
+        if semitones == 0 {
+            return Ok(tracks);
+        }
+        let settings = self.store.settings()?;
+        let ffmpeg = PathBuf::from(&settings.ffmpeg_path);
+        let dir = self.pitch_dir(id)?;
+        let cancel = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let jobs: Vec<_> = tracks
+                .iter()
+                .map(|track| {
+                    let (ffmpeg, dir, cancel) = (&ffmpeg, &dir, &cancel);
+                    scope.spawn(move || -> Result<separation::StemTrack> {
+                        let material = match track.name.as_str() {
+                            "drums" => return Ok(track.clone()),
+                            "vocals" => pitch::Material::Voice,
+                            _ => pitch::Material::Instrument,
+                        };
+                        let path = pitch::shifted(
+                            ffmpeg,
+                            Path::new(&track.path),
+                            dir,
+                            &track.name,
+                            semitones,
+                            material,
+                            cancel,
+                        )?;
+                        Ok(separation::StemTrack {
+                            name: track.name.clone(),
+                            path: path.to_string_lossy().into_owned(),
+                        })
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .map(|job| {
+                    job.join()
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("Falló la transposición.")))
+                })
+                .collect()
+        })
     }
 
     pub fn run_stem_job(&self, job_id: &str, callback: &dyn Fn(Progress)) -> Result<SongDocument> {

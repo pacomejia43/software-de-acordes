@@ -189,6 +189,7 @@ export async function demoInvoke<T>(
       };
       return ok(song);
     }
+    case "get_transposed_audio":
     case "get_audio_path":
       return ok((audioUrl ??= silentWav(DURATION)));
     case "save_settings":
