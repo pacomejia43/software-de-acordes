@@ -362,7 +362,7 @@
   border: 0;
   border-radius: 8px;
   background: #0b1020;
-  min-height: 460px;
+  min-height: 380px;
 }
 .current-chord > small {
   font-size: 12px;
