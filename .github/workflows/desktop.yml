@@ -87,7 +87,7 @@ jobs:
           $ffmpegBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: npm ci
       - name: Prepare local CPU tools and Whisper model
-        run: node scripts/prepare-runtime.mjs --model small
+        run: node scripts/prepare-runtime.mjs --model small ${{ runner.os == 'Windows' && '--require-rubberband' || '' }}
       - run: npm test
       - run: npm run test:packaging
       - run: npm run build

@@ -85,13 +85,15 @@ for (const tool of ["ffmpeg", "ffprobe"]) {
   const filters = execFileSync(ffmpegPath, ["-hide_banner", "-filters"], {
     encoding: "utf8",
   });
-  if (!/\brubberband\b/.test(filters))
-    throw new Error(
-      "Este FFmpeg no incluye el filtro «rubberband» (necesario para transponer el audio). " +
-        "Usa una build completa: Windows «full» de gyan.dev (winget install Gyan.FFmpeg), " +
-        "Linux «apt install ffmpeg», macOS «brew install ffmpeg». " +
-        `Después borra ${ffmpegPath} y repite la preparación.`,
-    );
+  if (!/\brubberband\b/.test(filters)) {
+    const message =
+      "Este FFmpeg no incluye el filtro «rubberband»: los acordes se transponen, pero el audio no. " +
+      "Usa una build con rubberband: Windows «full» de gyan.dev (winget install Gyan.FFmpeg) o " +
+      "Linux «apt install ffmpeg»; en macOS depende de la build de FFmpeg. " +
+      `Después borra ${ffmpegPath} y repite la preparación.`;
+    if (process.argv.includes("--require-rubberband")) throw new Error(message);
+    console.warn(`AVISO: ${message}`);
+  } else console.log("FFmpeg incluye rubberband: transposición de audio disponible.");
 }
 const whisperExe =
   process.platform === "win32"
