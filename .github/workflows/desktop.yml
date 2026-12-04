@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Etiqueta de una Release existente a la que adjuntar los paquetes (opcional)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -74,8 +79,10 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           New-Item -ItemType Directory -Force -Path '.local/downloads' | Out-Null
-          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.zip' -OutFile '.local/downloads/ffmpeg.zip'
-          Expand-Archive '.local/downloads/ffmpeg.zip' -DestinationPath '.local/ffmpeg' -Force
+          # La build «full» (con rubberband) solo se distribuye en 7z.
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.7z' -OutFile '.local/downloads/ffmpeg.7z'
+          7z x '.local/downloads/ffmpeg.7z' '-o.local/ffmpeg' -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ffmpegBin = (Get-ChildItem '.local/ffmpeg' -Filter ffmpeg.exe -Recurse | Select-Object -First 1).Directory.FullName
           $ffmpegBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: npm ci
@@ -124,7 +131,7 @@ jobs:
 
   publish:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -143,7 +150,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           $checksums = Get-ChildItem 'artifacts/SHA256SUMS-*.txt' | Sort-Object Name | Get-Content
           $checksums | Set-Content -Encoding utf8 'artifacts/SHA256SUMS.txt'
