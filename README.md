@@ -37,7 +37,7 @@ Descarga el paquete de tu equipo desde la [última versión publicada](https://g
 
 Cada paquete incluye la aplicación, whisper.cpp para CPU y el modelo Whisper **small multilingüe**. Conserva la carpeta completa al extraerlo: el ejecutable necesita sus recursos. **FFmpeg/ffprobe, yt-dlp, Deno y Demucs no están incluidos.**
 
-Windows cuenta con verificación nativa de la aplicación. CI incluye compilación y pruebas para Windows, Linux y macOS; la validación interactiva de Linux y macOS sigue pendiente. Los paquetes no tienen firma de código ni notarización.
+Windows cuenta con verificación nativa de la aplicación. CI compila y prueba Windows y Linux (macOS ya no se compila en esta versión); la validación interactiva de Linux sigue pendiente. Los paquetes no tienen firma de código ni notarización.
 
 ## Instalar y abrir
 
