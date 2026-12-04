@@ -1,5 +1,10 @@
-import { expect, it } from "vitest";
-import { chordAnchor, sheetLines, wordSpans } from "./chordSheet";
+import { describe, expect, it } from "vitest";
+import {
+  chordAnchor,
+  chordWordText,
+  sheetLines,
+  wordSpans,
+} from "./chordSheet";
 import type { ChordSegment, LyricSegment } from "./types";
 import example from "../../fixtures/chord-rows.json";
 import complete from "../../fixtures/complete-phrase.json";
@@ -249,4 +254,41 @@ it("preserves short phrases separated by punctuation, pauses or explicit line br
     "primera línea",
     "segunda línea",
   ]);
+});
+
+describe("chordWordText", () => {
+  const lyrics = [
+    {
+      start_ms: 0,
+      end_ms: 4000,
+      text: "Perfume de mujer, en mi piel",
+      words: [],
+    },
+  ];
+  const base = {
+    start_ms: 0,
+    end_ms: 1000,
+    root: null,
+    quality: null,
+    label: "Am",
+    score: 1,
+    evidence_kind: "manual",
+    engine_version: "t",
+  };
+  it("returns the manually anchored word without punctuation", () => {
+    const word = chordWordText(
+      { ...base, lyric_anchor: { lyric_index: 0, char_index: 13 } },
+      lyrics,
+    );
+    expect(word).toBe("mujer");
+  });
+  it("finds the word from timing when there is no anchor", () => {
+    expect(chordWordText({ ...base, start_ms: 0 }, lyrics)).toBe("Perfume");
+  });
+  it("has no word for N or outside the lyrics", () => {
+    expect(chordWordText({ ...base, label: "N" }, lyrics)).toBeNull();
+    expect(
+      chordWordText({ ...base, start_ms: 9000, end_ms: 9500 }, lyrics),
+    ).toBeNull();
+  });
 });

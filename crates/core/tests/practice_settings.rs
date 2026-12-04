@@ -109,3 +109,32 @@ fn invalid_practice_is_rejected_without_losing_settings() {
         PracticeSettings::default()
     );
 }
+#[test]
+fn notes_are_saved_and_validated() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = ready(&store);
+    let note = |id: &str, start_ms: u64, text: &str| SongNote {
+        id: id.into(),
+        start_ms,
+        text: text.into(),
+    };
+    let mut settings = PracticeSettings::default();
+    settings.notes = vec![note("n1", 1500, "Atacar fuerte")];
+    let saved = store
+        .save_practice(&song.id, song.revision, settings.clone())
+        .unwrap();
+    assert_eq!(saved.practice.notes, settings.notes);
+    for bad in [
+        note("n1", 99_000, "Fuera de la canción"),
+        note("n1", 0, "   "),
+        note("a b", 0, "Id inválido"),
+        note("n1", 0, &"x".repeat(121)),
+    ] {
+        let mut invalid = PracticeSettings::default();
+        invalid.notes = vec![bad];
+        assert!(store
+            .save_practice(&song.id, song.revision, invalid)
+            .is_err());
+    }
+}

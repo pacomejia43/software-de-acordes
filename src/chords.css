@@ -361,8 +361,9 @@
 .prompter-card {
   border: 0;
   border-radius: 8px;
-  background: #0b1020;
-  min-height: 380px;
+  background: #000;
+  overflow: clip;
+  min-height: max(420px, calc(100vh - 240px));
 }
 .current-chord > small {
   font-size: 12px;

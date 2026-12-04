@@ -134,7 +134,17 @@ let song: SongDocument = {
   chords: chords(),
   edits: { lyrics: null, chords: null },
   warnings: [],
-  analysis: {},
+  analysis: {
+    waveform: Array.from(
+      { length: 160 },
+      (_, i) =>
+        Math.round(
+          (0.25 +
+            0.6 * Math.abs(Math.sin(i / 7)) * (0.6 + 0.4 * Math.sin(i / 23))) *
+            100,
+        ) / 100,
+    ),
+  },
   practice: { ...defaultPractice(), bpm: 96, beats_per_bar: 4 },
   practice_revision: 0,
 };

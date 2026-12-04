@@ -62,10 +62,35 @@ pub fn validate(p: &PracticeSettings, duration: u64) -> Result<()> {
         );
         previous = marker.start_ms;
     }
+    ensure!(p.notes.len() <= 512, "Hay demasiadas notas.");
+    let mut note_ids = HashSet::new();
+    for note in &p.notes {
+        ensure!(
+            !note.id.is_empty()
+                && note.id.len() <= 64
+                && note
+                    .id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+                && note_ids.insert(&note.id),
+            "El identificador de nota no es válido o está repetido."
+        );
+        ensure!(
+            note.start_ms < duration,
+            "Las notas deben estar dentro de la canción."
+        );
+        ensure!(
+            !note.text.trim().is_empty()
+                && note.text.chars().count() <= 120
+                && !note.text.chars().any(char::is_control),
+            "El texto de la nota no es válido."
+        );
+    }
     Ok(())
 }
 pub fn fit_duration(p: &mut PracticeSettings, duration: u64) {
     p.markers.retain(|m| m.start_ms < duration);
+    p.notes.retain(|n| n.start_ms < duration);
     p.beat_offset_ms = p.beat_offset_ms.min(duration);
     p.loop_start_ms = p.loop_start_ms.map(|v| v.min(duration));
     p.loop_end_ms = p.loop_end_ms.map(|v| v.min(duration));

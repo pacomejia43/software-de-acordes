@@ -17,6 +17,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  StickyNote,
   RotateCw,
 } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
@@ -24,7 +25,7 @@ import { sheetLines, type SheetLine } from "../lib/chordSheet";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { activeAt, clock } from "../lib/timeline";
 import { beatAt } from "../lib/practiceTiming";
-import type { PracticeSettings } from "../lib/types";
+import type { PracticeSettings, SongNote } from "../lib/types";
 
 /** Smooth clock for karaoke: follows the audio element on every frame. */
 function useFrameTime(
@@ -50,6 +51,7 @@ function useFrameTime(
   return t;
 }
 
+const NO_NOTES: SongNote[] = [];
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const chars = (label: string) => Array.from(label).length;
 
@@ -60,6 +62,8 @@ interface RowProps {
   t: number;
   activeCue: ChordSegment | undefined;
   nextCue: ChordSegment | undefined;
+  notes: SongNote[];
+  onEditNote: (note: SongNote) => void;
   setRef: (element: HTMLDivElement | null) => void;
   onSeek: (ms: number) => void;
 }
@@ -71,6 +75,8 @@ const Row = memo(function Row({
   t,
   activeCue,
   nextCue,
+  notes,
+  onEditNote,
   setRef,
   onSeek,
 }: RowProps) {
@@ -140,9 +146,109 @@ const Row = memo(function Row({
           </Fragment>
         );
       })}
+      {notes.length > 0 && (
+        <div className="tp-notes">
+          {notes.map((note) => (
+            <button
+              key={note.id}
+              type="button"
+              className="tp-note"
+              title="Editar nota"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditNote(note);
+              }}
+            >
+              {note.text}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 });
+
+const QUICK_NOTES = [
+  "Atacar",
+  "Puntear",
+  "Corte",
+  "Remate",
+  "Silencio",
+  "Subir",
+  "Bajar",
+  "Arpegio",
+];
+const noteId = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
+
+function NoteEditor({
+  initial,
+  time,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  initial: SongNote | null;
+  time: number;
+  onSave: (text: string) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState(initial?.text ?? "");
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const clean = text.trim();
+  const valid = clean.length > 0 && Array.from(clean).length <= 120;
+  return (
+    <form
+      className="tp-note-editor"
+      aria-label="Nota del músico"
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") onClose();
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) onSave(clean);
+      }}
+    >
+      <h3>
+        {initial ? "Editar nota" : "Nueva nota"}
+        <span className="tp-note-time">
+          en {clock(initial?.start_ms ?? time)}
+        </span>
+      </h3>
+      <input
+        ref={ref}
+        type="text"
+        value={text}
+        maxLength={120}
+        placeholder="Ej.: atacar fuerte, puntear, corte…"
+        aria-label="Texto de la nota"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="tp-note-quick">
+        {QUICK_NOTES.map((q) => (
+          <button key={q} type="button" onClick={() => setText(q)}>
+            {q}
+          </button>
+        ))}
+      </div>
+      <div className="tp-note-actions">
+        {initial && (
+          <button type="button" className="danger" onClick={onDelete}>
+            Quitar
+          </button>
+        )}
+        <button type="button" onClick={onClose}>
+          Cancelar
+        </button>
+        <button type="submit" className="primary" disabled={!valid}>
+          Guardar
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export function Teleprompter({
   lyrics,
@@ -158,6 +264,8 @@ export function Teleprompter({
   onSeek,
   onTogglePlay,
   onOpenChord,
+  notes,
+  onNotes,
 }: {
   lyrics: LyricSegment[];
   chords: ChordSegment[];
@@ -172,6 +280,8 @@ export function Teleprompter({
   onSeek: (ms: number) => void;
   onTogglePlay: () => void;
   onOpenChord?: (label: string) => void;
+  notes: SongNote[];
+  onNotes: (notes: SongNote[]) => void;
 }) {
   const t = useFrameTime(audio, playing, time);
   const root = useRef<HTMLDivElement>(null);
@@ -180,6 +290,10 @@ export function Teleprompter({
   const [offset, setOffset] = useState(0);
   const [ready, setReady] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [noteDraft, setNoteDraft] = useState<{
+    note: SongNote | null;
+    at: number;
+  } | null>(null);
 
   const display = useMemo(() => readableChords(chords), [chords]);
   const representatives = useMemo(
@@ -204,6 +318,19 @@ export function Teleprompter({
     if (l.kind === "lyric" && l.start_ms <= t) activeIdx = i;
   });
   if (activeIdx < 0) activeIdx = lines.findIndex((l) => l.kind === "lyric");
+  const notesByLine = useMemo(() => {
+    const map = new Map<number, SongNote[]>();
+    const first = lines.findIndex((l) => l.kind === "lyric");
+    if (first < 0) return map;
+    for (const note of notes) {
+      let at = first;
+      lines.forEach((l, i) => {
+        if (l.kind === "lyric" && l.start_ms <= note.start_ms) at = i;
+      });
+      map.set(at, [...(map.get(at) ?? []), note]);
+    }
+    return map;
+  }, [lines, notes]);
   const rank = useMemo(() => {
     let n = 0;
     return lines.map((l) => (l.kind === "blank" ? n : n++));
@@ -285,6 +412,9 @@ export function Teleprompter({
         } else if (e.key === "ArrowLeft") onSeek(t - 5000);
         else if (e.key === "ArrowRight") onSeek(t + 5000);
         else if (e.key === "Escape" && expanded) toggleExpanded();
+        else if (e.key.toLowerCase() === "f") toggleExpanded();
+        else if (e.key.toLowerCase() === "n")
+          setNoteDraft({ note: null, at: Math.round(t) });
       }}
     >
       <header className="tp-hud">
@@ -350,6 +480,8 @@ export function Teleprompter({
               t={i === activeIdx ? t : 0}
               activeCue={activeCue}
               nextCue={nextCue}
+              notes={notesByLine.get(i) ?? NO_NOTES}
+              onEditNote={(note) => setNoteDraft({ note, at: note.start_ms })}
               setRef={(element) => {
                 rows.current[i] = element;
               }}
@@ -368,6 +500,30 @@ export function Teleprompter({
         <div className="tp-fade tp-fade-bottom" aria-hidden="true" />
       </div>
 
+      {noteDraft && (
+        <NoteEditor
+          initial={noteDraft.note}
+          time={noteDraft.at}
+          onClose={() => setNoteDraft(null)}
+          onDelete={() => {
+            onNotes(notes.filter((n) => n.id !== noteDraft.note?.id));
+            setNoteDraft(null);
+          }}
+          onSave={(text) => {
+            const edited = noteDraft.note
+              ? notes.map((n) =>
+                  n.id === noteDraft.note?.id ? { ...n, text } : n,
+                )
+              : [...notes, { id: noteId(), start_ms: noteDraft.at, text }];
+            onNotes(
+              edited
+                .filter((n) => n.start_ms < duration)
+                .sort((a, b) => a.start_ms - b.start_ms),
+            );
+            setNoteDraft(null);
+          }}
+        />
+      )}
       <footer className="tp-controls">
         <button
           className="tp-btn"
@@ -428,13 +584,23 @@ export function Teleprompter({
           <Plus size={18} />
         </button>
         <button
-          className="tp-btn"
+          className="tp-text-btn is-note"
+          aria-label="Agregar nota"
+          title="Agregar nota en este momento (N)"
+          onClick={() => setNoteDraft({ note: null, at: Math.round(t) })}
+        >
+          <StickyNote size={17} /> Nota
+        </button>
+        <button
+          className="tp-text-btn"
           aria-label={
             expanded ? "Salir de pantalla completa" : "Pantalla completa"
           }
+          title="Pantalla completa (F)"
           onClick={toggleExpanded}
         >
-          {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          {expanded ? "Salir" : "Pantalla completa"}
         </button>
       </footer>
     </div>

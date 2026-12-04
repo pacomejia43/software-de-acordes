@@ -31,7 +31,11 @@ fn serve(status: &'static str, reply: &'static str) -> (String, thread::JoinHand
             if let Some(split) = text.find("\r\n\r\n") {
                 let length = text[..split]
                     .lines()
-                    .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length: ").map(|v| v.trim().parse::<usize>().unwrap()))
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length: ")
+                            .map(|v| v.trim().parse::<usize>().unwrap())
+                    })
                     .unwrap_or(0);
                 if request.len() >= split + 4 + length {
                     break;
@@ -64,14 +68,19 @@ fn sends_the_song_with_the_key_and_without_audio() {
     assert!(message.contains("Prueba"));
     let request = server.join().unwrap();
     assert!(request.starts_with("PUT /api/songs/song-1 "));
-    assert!(request.to_ascii_lowercase().contains("x-publish-key: llave-secreta"));
+    assert!(request
+        .to_ascii_lowercase()
+        .contains("x-publish-key: llave-secreta"));
     assert!(request.contains("\"hola\""));
     assert!(!request.contains("playback.wav"));
 }
 
 #[test]
 fn reports_the_server_reason_when_rejected() {
-    let (base, server) = serve("401 Unauthorized", "{\"error\":\"Llave de publicación incorrecta.\"}");
+    let (base, server) = serve(
+        "401 Unauthorized",
+        "{\"error\":\"Llave de publicación incorrecta.\"}",
+    );
     let error = publish(&settings(base), &song()).unwrap_err().to_string();
     server.join().unwrap();
     assert!(error.contains("401") && error.contains("Llave de publicación incorrecta."));

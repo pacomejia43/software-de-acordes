@@ -52,6 +52,24 @@ export function chordAnchor(
     char_index: timed?.start_char ?? spans[fallback].start_char,
   };
 }
+/** Palabra de la letra sobre la que cae un acorde (manual o calculada). */
+export function chordWordText(
+  chord: ChordSegment,
+  lyrics: LyricSegment[],
+): string | null {
+  const anchor = chordAnchor(chord, lyrics);
+  if (!anchor) return null;
+  const text = lyrics[anchor.lyric_index]?.text ?? "";
+  const spans = wordSpans(text);
+  const word =
+    spans.find(
+      (w) =>
+        anchor.char_index >= w.start_char && anchor.char_index < w.end_char,
+    ) ?? spans.find((w) => w.start_char >= anchor.char_index);
+  return word
+    ? word.text.replace(/^[¿¡("'«]+|[.,;:!?)"'»]+$/gu, "") || word.text
+    : null;
+}
 export function wordSpans(
   text: string,
 ): { text: string; start_char: number; end_char: number }[] {

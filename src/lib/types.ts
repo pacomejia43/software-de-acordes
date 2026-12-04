@@ -53,6 +53,11 @@ export interface SongMarker {
   start_ms: number;
   title: string;
 }
+export interface SongNote {
+  id: string;
+  start_ms: number;
+  text: string;
+}
 export interface PracticeSettings {
   transpose: number;
   capo: number;
@@ -67,6 +72,7 @@ export interface PracticeSettings {
   loop_end_ms: number | null;
   loop_enabled: boolean;
   markers: SongMarker[];
+  notes: SongNote[];
 }
 export interface TempoEstimate {
   bpm: number | null;

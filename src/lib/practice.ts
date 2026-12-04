@@ -14,6 +14,11 @@ export function practiceKey(settings: PracticeSettings): string {
     settings.loop_end_ms,
     settings.loop_enabled,
     settings.markers.map(({ id, start_ms, title }) => [id, start_ms, title]),
+    (settings.notes ?? []).map(({ id, start_ms, text }) => [
+      id,
+      start_ms,
+      text,
+    ]),
   ]);
 }
 export function auditionRange(
@@ -42,5 +47,6 @@ export function defaultPractice(): PracticeSettings {
     loop_end_ms: null,
     loop_enabled: false,
     markers: [],
+    notes: [],
   };
 }

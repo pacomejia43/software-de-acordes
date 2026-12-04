@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Music2, Plus, RotateCcw, Trash2, MapPin, X } from "lucide-react";
 import type { ChordSegment, LyricSegment, LyricAnchor } from "../lib/types";
-import { chordAnchor, wordSpans } from "../lib/chordSheet";
+import { chordAnchor, chordWordText, wordSpans } from "../lib/chordSheet";
 
 interface Props {
   duration: number;
@@ -119,7 +119,23 @@ export function SongEditor({
                   onClick={() => setAnchorIndex(i)}
                 >
                   <MapPin size={13} />
-                  {c.lyric_anchor ? "Posición manual" : "Elegir palabra"}
+                  {(() => {
+                    const word =
+                      c.label === "N" ? null : chordWordText(c, lyrics);
+                    return (
+                      <span
+                        className="anchor-word"
+                        data-manual={c.lyric_anchor ? "true" : undefined}
+                        title={
+                          c.lyric_anchor
+                            ? "Posición fijada a mano"
+                            : "Posición automática; haz clic para elegir otra palabra"
+                        }
+                      >
+                        {word ?? (c.label === "N" ? "—" : "Sin palabra")}
+                      </span>
+                    );
+                  })()}
                 </button>
                 <button
                   className="icon-button danger-icon"

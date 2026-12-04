@@ -153,6 +153,13 @@ pub struct SongMarker {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SongNote {
+    pub id: String,
+    pub start_ms: u64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct PracticeSettings {
     pub transpose: i8,
@@ -168,6 +175,7 @@ pub struct PracticeSettings {
     pub loop_end_ms: Option<u64>,
     pub loop_enabled: bool,
     pub markers: Vec<SongMarker>,
+    pub notes: Vec<SongNote>,
 }
 impl Default for PracticeSettings {
     fn default() -> Self {
@@ -185,6 +193,7 @@ impl Default for PracticeSettings {
             loop_end_ms: None,
             loop_enabled: false,
             markers: vec![],
+            notes: vec![],
         }
     }
 }

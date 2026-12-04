@@ -138,6 +138,7 @@ export function SongWorkspace({
     end_ms: number;
   } | null>(null);
   const practice = usePracticeSettings(song, onSaved);
+  const [barMode, setBarMode] = useState<"waves" | "beats">("waves");
   const [exportFormat, setExportFormat] = useState<
     "txt" | "json" | "pdf" | "chordpro"
   >("txt");
@@ -742,13 +743,39 @@ export function SongWorkspace({
                   <RotateCw size={20} />
                 </button>
               </div>
-              <div className="waveform">
+              <div
+                className="waveform"
+                data-mode={barMode}
+                onDoubleClick={() =>
+                  setBarMode(barMode === "waves" ? "beats" : "waves")
+                }
+              >
+                <button
+                  type="button"
+                  className="bar-mode"
+                  aria-label={
+                    barMode === "waves"
+                      ? "Cambiar a conteo de compases"
+                      : "Cambiar a ondas de la canción"
+                  }
+                  title={
+                    barMode === "waves"
+                      ? "Ver compases (también con doble clic)"
+                      : "Ver ondas (también con doble clic)"
+                  }
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onClick={() =>
+                    setBarMode(barMode === "waves" ? "beats" : "waves")
+                  }
+                >
+                  {barMode === "waves" ? "Ondas" : "Compases"}
+                </button>
                 <svg
                   viewBox="0 0 1000 86"
                   preserveAspectRatio="none"
                   aria-hidden="true"
                 >
-                  {waveform.length ? (
+                  {barMode === "beats" ? null : waveform.length ? (
                     waveform.map((height, i) => (
                       <rect
                         key={i}
@@ -772,7 +799,12 @@ export function SongWorkspace({
                     />
                   )}
                 </svg>
-                {pulseLines.length > 0 && (
+                {barMode === "beats" && pulseLines.length === 0 && (
+                  <span className="bar-empty">
+                    Define los BPM en Práctica para ver los compases.
+                  </span>
+                )}
+                {barMode === "beats" && pulseLines.length > 0 && (
                   <svg
                     viewBox="0 0 1000 86"
                     preserveAspectRatio="none"
@@ -1103,6 +1135,11 @@ export function SongWorkspace({
                   onSeek={seek}
                   onTogglePlay={() => void togglePlay()}
                   onOpenChord={onOpenChords}
+                  notes={practice.settings.notes ?? []}
+                  onNotes={(notes) => {
+                    changePractice({ ...practice.settings, notes });
+                    void practice.save().catch((e) => notify(String(e), true));
+                  }}
                 />
               </section>
             </div>
