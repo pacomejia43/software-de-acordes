@@ -20,6 +20,7 @@ import { SongWorkspace } from "./components/SongWorkspace";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ChordBankDialog } from "./components/ChordBankDialog";
 import { mergeSong } from "./lib/songMerge";
+import { TitleEditor } from "./components/TitleEditor";
 import { DiscardChangesDialog } from "./components/DiscardChangesDialog";
 
 export default function App() {
@@ -65,6 +66,25 @@ export default function App() {
     (message: string, error = false) => setToast({ message, error }),
     [],
   );
+  const [renaming, setRenaming] = useState<string | null>(null);
+  // Un solo cambio de título se refleja en la lista, el encabezado y el progreso.
+  const renameSong = async (id: string, title: string) => {
+    try {
+      const saved = await api.rename(id, title);
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              songs: current.songs.map((s) =>
+                s.id === id ? { ...s, title: saved.title } : s,
+              ),
+            }
+          : current,
+      );
+    } catch (e) {
+      notify(String(e), true);
+    }
+  };
   const refresh = useCallback(async () => {
     await ensureCloseGuard.current?.();
     const next = await api.bootstrap();
@@ -352,23 +372,40 @@ export default function App() {
           </label>
         )}
         <div className="song-list">
-          {visible.map((s) => (
-            <button
-              key={s.id}
-              className={`song-item ${selected === s.id ? "selected" : ""}`}
-              title={s.title}
-              onClick={() => navigate(s.id)}
-            >
-              <Music2 size={18} />
-              <span>
-                <strong>{s.title}</strong>
-                <small>
-                  {s.duration_ms ? clock(s.duration_ms) : "Sin analizar"}
-                  {s.warnings.length ? " · Con avisos" : ""}
-                </small>
-              </span>
-            </button>
-          ))}
+          {visible.map((s) =>
+            renaming === s.id ? (
+              <div key={s.id} className="song-item selected">
+                <Music2 size={18} />
+                <span>
+                  <TitleEditor
+                    title={s.title}
+                    onCancel={() => setRenaming(null)}
+                    onCommit={(title) => {
+                      setRenaming(null);
+                      void renameSong(s.id, title);
+                    }}
+                  />
+                </span>
+              </div>
+            ) : (
+              <button
+                key={s.id}
+                className={`song-item ${selected === s.id ? "selected" : ""}`}
+                title={`${s.title} (doble clic para renombrar)`}
+                onClick={() => selected !== s.id && navigate(s.id)}
+                onDoubleClick={() => setRenaming(s.id)}
+              >
+                <Music2 size={18} />
+                <span>
+                  <strong>{s.title}</strong>
+                  <small>
+                    {s.duration_ms ? clock(s.duration_ms) : "Sin analizar"}
+                    {s.warnings.length ? " · Con avisos" : ""}
+                  </small>
+                </span>
+              </button>
+            ),
+          )}
           {!visible.length && (
             <p className="sidebar-empty">
               {query ? "Sin resultados" : "No hay canciones"}
@@ -381,7 +418,11 @@ export default function App() {
               <LoaderCircle size={17} className="spin" />
               <strong>Analizando {Math.round(job.fraction * 100)}%</strong>
             </div>
-            <p>
+            <p
+              className="renaming-title"
+              title="Doble clic para renombrar"
+              onDoubleClick={() => setRenaming(job.song_id)}
+            >
               {data?.songs.find((s) => s.id === job.song_id)?.title ??
                 "Canción"}
             </p>
@@ -430,6 +471,7 @@ export default function App() {
             job={job}
             modelReady={data?.diagnostics.model.available ?? false}
             onAnalyze={() => startAnalysis(song)}
+            onRename={(title) => renameSong(song.id, title)}
             onSaved={(saved) =>
               setData((current) =>
                 current

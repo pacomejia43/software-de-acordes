@@ -219,16 +219,80 @@ impl Store {
         Ok(song)
     }
 
-    pub fn save_edits(&self, id: &str, revision: u64, edits: Edits) -> Result<SongDocument> {
-        self.update(id, Some(revision), |song| {
+    /// Guarda las correcciones. La letra escrita por el usuario sustituye a la de
+    /// la app: ya no se conserva ninguna copia automática, ni en el documento
+    /// vigente ni en el historial, y un nuevo análisis no la reemplaza.
+    pub fn save_edits(&self, id: &str, revision: u64, mut edits: Edits) -> Result<SongDocument> {
+        let saved = self.update(id, Some(revision), |song| {
+            if edits.lyrics.is_none() && song.edits.lyrics.is_some() {
+                edits.lyrics = song.edits.lyrics.clone();
+            }
             validate_segments(
                 song.duration_ms,
                 edits.lyrics.as_deref().unwrap_or(&song.lyrics),
                 edits.chords.as_deref().unwrap_or(&song.chords),
             )?;
+            if let Some(lyrics) = &edits.lyrics {
+                song.lyrics = lyrics.clone();
+            }
             song.edits = edits;
             Ok(())
-        })
+        })?;
+        if let Some(lyrics) = &saved.edits.lyrics {
+            self.replace_revision_lyrics(id, lyrics)?;
+        }
+        Ok(saved)
+    }
+
+    fn replace_revision_lyrics(&self, id: &str, lyrics: &[LyricSegment]) -> Result<()> {
+        let mut conn = self.connection()?;
+        let tx = conn.transaction()?;
+        let rows = {
+            let mut stmt =
+                tx.prepare("SELECT revision, document FROM revisions WHERE song_id=?1")?;
+            let rows = stmt
+                .query_map([id], |r| Ok((r.get::<_, u64>(0)?, r.get::<_, String>(1)?)))?
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            rows
+        };
+        for (revision, document) in rows {
+            let mut old: SongDocument = serde_json::from_str(&document)?;
+            if old.lyrics == lyrics && old.edits.lyrics.as_deref() == Some(lyrics) {
+                continue;
+            }
+            old.lyrics = lyrics.to_vec();
+            if old.edits.lyrics.is_some() {
+                old.edits.lyrics = Some(lyrics.to_vec());
+            }
+            tx.execute(
+                "UPDATE revisions SET document=?1 WHERE song_id=?2 AND revision=?3",
+                params![serde_json::to_string(&old)?, id, revision],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Cambia solo el título: no es una corrección de contenido, no crea revisión.
+    pub fn rename_song(&self, id: &str, title: &str) -> Result<SongDocument> {
+        let title = title.trim();
+        anyhow::ensure!(
+            !title.is_empty() && title.chars().count() <= 200,
+            "El título debe tener entre 1 y 200 caracteres."
+        );
+        self.song_dir(id)?;
+        let mut conn = self.connection()?;
+        let tx = conn.transaction()?;
+        let json: String =
+            tx.query_row("SELECT document FROM songs WHERE id=?1", [id], |r| r.get(0))?;
+        let mut song: SongDocument = serde_json::from_str(&json)?;
+        song.title = title.to_string();
+        tx.execute(
+            "UPDATE songs SET document=?1 WHERE id=?2",
+            params![serde_json::to_string(&song)?, id],
+        )?;
+        tx.commit()?;
+        Ok(song)
     }
 
     pub fn save_practice(
@@ -294,12 +358,15 @@ impl Store {
                 song.edits = Edits::default();
                 song.warnings = vec!["La duración cambió; las correcciones anteriores se conservan en el historial de revisiones.".into()];
             } else { song.warnings.clear(); }
-            if song.duration_ms==result.duration_ms && song.edits.lyrics.is_none() && song.lyrics!=result.lyrics && song.edits.chords.as_ref().is_some_and(|c|c.iter().any(|c|c.lyric_anchor.is_some())) {
+            let keep_user_lyrics = song.duration_ms == result.duration_ms && song.edits.lyrics.is_some();
+            if keep_user_lyrics {
+                song.warnings.push("Se conservó tu letra; el análisis nuevo no la reemplaza.".into());
+            } else if song.duration_ms==result.duration_ms && song.lyrics!=result.lyrics && song.edits.chords.as_ref().is_some_and(|c|c.iter().any(|c|c.lyric_anchor.is_some())) {
                 song.edits.lyrics=Some(song.lyrics.clone());
-                song.warnings.push("Se conservó la letra anterior para respetar las posiciones manuales de los acordes. Puedes recuperar el resultado automático desde el editor.".into());
+                song.warnings.push("Se conservó la letra anterior para respetar las posiciones manuales de los acordes.".into());
             }
             song.duration_ms = result.duration_ms;
-            song.lyrics = result.lyrics;
+            if !keep_user_lyrics { song.lyrics = result.lyrics; }
             song.chords = result.chords;
             song.warnings.extend(result.warnings);
             song.analysis = result.analysis;

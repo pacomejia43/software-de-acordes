@@ -163,3 +163,62 @@ fn youtube_metadata_does_not_replace_a_custom_title_or_accept_another_video() {
         assert_eq!(store.save_analysis(&song.id, result).unwrap().title, title);
     }
 }
+
+#[test]
+fn user_lyrics_replace_the_app_version_everywhere_and_survive_reanalysis() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Prueba", "local").unwrap();
+    let ready = store.save_analysis(&song.id, analysis()).unwrap();
+    let mine = vec![LyricSegment {
+        start_ms: 100,
+        end_ms: 1500,
+        text: "Mi letra".into(),
+        words: vec![],
+    }];
+    let first = store
+        .save_edits(
+            &song.id,
+            ready.revision,
+            Edits {
+                lyrics: Some(mine.clone()),
+                chords: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(first.lyrics, mine);
+    for revision in store.revisions(&song.id).unwrap() {
+        assert_eq!(
+            store.load_revision(&song.id, revision).unwrap().lyrics,
+            mine
+        );
+    }
+    // Un guardado de solo acordes no devuelve la letra de la app.
+    let chords_only = store
+        .save_edits(
+            &song.id,
+            first.revision,
+            Edits {
+                lyrics: None,
+                chords: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(chords_only.lyrics, mine);
+    assert_eq!(chords_only.edits.lyrics, Some(mine.clone()));
+    let again = store.save_analysis(&song.id, analysis()).unwrap();
+    assert_eq!(again.lyrics, mine);
+    assert_eq!(again.chords, analysis().chords);
+}
+
+#[test]
+fn rename_changes_only_the_title_without_a_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Viejo", "local").unwrap();
+    let renamed = store.rename_song(&song.id, "  Nuevo título  ").unwrap();
+    assert_eq!(renamed.title, "Nuevo título");
+    assert_eq!(renamed.revision, song.revision);
+    assert_eq!(store.load_song(&song.id).unwrap().title, "Nuevo título");
+    assert!(store.rename_song(&song.id, "   ").is_err());
+}

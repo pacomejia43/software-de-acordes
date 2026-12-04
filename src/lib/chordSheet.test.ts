@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  alignLyrics,
   chordAnchor,
+  chordColumns,
   chordWordText,
   sheetLines,
   wordSpans,
@@ -290,5 +292,49 @@ describe("chordWordText", () => {
     expect(
       chordWordText({ ...base, start_ms: 9000, end_ms: 9500 }, lyrics),
     ).toBeNull();
+  });
+});
+
+describe("acordes atados a la sílaba y al segundo", () => {
+  const phrase: LyricSegment = {
+    start_ms: 0,
+    end_ms: 10000,
+    text: "Qué casualidad que la vida",
+    words: [],
+  };
+  const pinned = (start_ms: number, label: string, char_index: number) => ({
+    ...chord(start_ms, start_ms + 1000, label),
+    lyric_anchor: { lyric_index: 0, char_index },
+  });
+  it("coloca el acorde sobre la sílaba exacta dentro de la palabra", () => {
+    const [line] = sheetLines([phrase], [pinned(0, "C", 10)]);
+    const word = line.words.find((w) => w.text === "casualidad")!;
+    expect(word.offsets).toEqual([6]);
+    expect(chordColumns(word)).toEqual({ gaps: [6], width: 7 });
+  });
+  it("varios acordes en una palabra salen en orden de sílaba", () => {
+    const [line] = sheetLines(
+      [phrase],
+      [pinned(1000, "G", 12), pinned(0, "C", 5)],
+    );
+    const word = line.words.find((w) => w.text === "casualidad")!;
+    expect(word.chords.map((c) => c.label)).toEqual(["C", "G"]);
+    expect(word.offsets).toEqual([1, 8]);
+  });
+  it("la letra cae justo en el segundo del acorde, ni antes ni después", () => {
+    const aligned = alignLyrics(
+      [phrase],
+      [pinned(3000, "C", 4), pinned(7000, "G", 19)],
+    )[0];
+    const at = (char: number) =>
+      aligned.words!.find((w) => w.start_char === char)!.start_ms;
+    expect(at(4)).toBe(3000);
+    expect(at(19)).toBe(7000);
+    expect(at(4)).toBeLessThan(at(15));
+    expect(at(15)).toBeLessThan(at(19));
+  });
+  it("sin acordes fijados no toca la letra", () => {
+    const lyrics = [phrase];
+    expect(alignLyrics(lyrics, [chord(0, 1000, "C")])).toBe(lyrics);
   });
 });

@@ -151,7 +151,16 @@ pub fn chordpro(raw: &SongDocument) -> String {
                 for token in r.text.split_inclusive(char::is_whitespace) {
                     if token.starts_with(|c: char| !c.is_whitespace()) {
                         if let Some(word) = words.next() {
-                            for &i in &word.chords {
+                            // Cada acorde se escribe justo antes de su sílaba.
+                            let chars: Vec<char> = token.chars().collect();
+                            let mut from = 0;
+                            for (&i, &offset) in word.chords.iter().zip(&word.offsets) {
+                                let at = offset.min(chars.len());
+                                if at > from {
+                                    let part: String = chars[from..at].iter().collect();
+                                    line.push_str(&literal(&part, brackets));
+                                    from = at;
+                                }
                                 write!(
                                     line,
                                     "[{}]",
@@ -159,6 +168,9 @@ pub fn chordpro(raw: &SongDocument) -> String {
                                 )
                                 .unwrap();
                             }
+                            let rest: String = chars[from..].iter().collect();
+                            line.push_str(&literal(&rest, brackets));
+                            continue;
                         }
                     }
                     line.push_str(&literal(token, brackets));
@@ -372,14 +384,7 @@ impl Paper {
             // Apply NFC after resolving anchors against the original character
             // offsets. A decomposed accent otherwise takes its own mono cell.
             let lyric: String = word.text.nfc().collect();
-            let labels: String = word
-                .chords
-                .iter()
-                .map(|&i| chords[i].label.as_str())
-                .collect::<Vec<_>>()
-                .join(" ")
-                .nfc()
-                .collect();
+            let labels: String = word.chord_line(chords).nfc().collect();
             let max = self.width(&lyric).max(self.width(&labels));
             if occupied > 0 && occupied + 1 + max > limit {
                 self.pair(&top, &bottom);

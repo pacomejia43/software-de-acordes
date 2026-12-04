@@ -174,11 +174,17 @@ export async function demoInvoke<T>(
     case "get_song":
       return ok(song);
     case "save_edits": {
+      const edits = args.edits as Edits;
       song = {
         ...song,
         revision: song.revision + 1,
-        edits: args.edits as Edits,
+        edits,
+        lyrics: edits.lyrics ?? song.lyrics,
       };
+      return ok(song);
+    }
+    case "rename_song": {
+      song = { ...song, title: String(args.title).trim() || song.title };
       return ok(song);
     }
     case "save_practice": {

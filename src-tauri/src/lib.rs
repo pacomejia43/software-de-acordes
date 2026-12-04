@@ -260,6 +260,10 @@ fn save_edits(
         .map_err(error)
 }
 #[tauri::command]
+fn rename_song(id: String, title: String, service: State<'_, AppService>) -> Reply<SongDocument> {
+    service.store.rename_song(&id, &title).map_err(error)
+}
+#[tauri::command]
 fn get_revisions(id: String, service: State<'_, AppService>) -> Reply<Vec<u64>> {
     service.store.revisions(&id).map_err(error)
 }
@@ -383,6 +387,7 @@ pub fn run() {
             start_analysis,
             cancel_analysis,
             save_edits,
+            rename_song,
             get_revisions,
             get_revision,
             save_settings,

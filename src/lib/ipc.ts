@@ -28,6 +28,8 @@ export const api = {
   cancel: (jobId: string) => call<void>("cancel_analysis", { jobId }),
   save: (id: string, expectedRevision: number, edits: Edits) =>
     call<SongDocument>("save_edits", { id, expectedRevision, edits }),
+  rename: (id: string, title: string) =>
+    call<SongDocument>("rename_song", { id, title }),
   practice: (
     id: string,
     expectedRevision: number,

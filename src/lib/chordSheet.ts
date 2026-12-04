@@ -92,6 +92,24 @@ interface SheetWord {
   start_ms: number;
   end_ms: number;
   chords: ChordSegment[];
+  /** Caracteres desde el inicio de la palabra hasta la sílaba donde cae cada acorde. */
+  offsets: number[];
+}
+/**
+ * Columnas (en caracteres) para escribir los acordes de una palabra sobre la
+ * sílaba exacta: `gaps[k]` es el hueco antes del acorde k y `width` lo que ocupa.
+ */
+export function chordColumns(word: {
+  chords: ChordSegment[];
+  offsets: number[];
+}): { gaps: number[]; width: number } {
+  let col = 0;
+  const gaps = word.chords.map((chord, k) => {
+    const gap = Math.max(0, (word.offsets[k] ?? 0) - col);
+    col += gap + Array.from(chord.label).length + 1;
+    return gap;
+  });
+  return { gaps, width: Math.max(0, col - 1) };
 }
 export interface SheetLine {
   lyric_index: number;
@@ -151,6 +169,7 @@ export function sheetLines(
           start_ms,
           end_ms,
           chords: [] as ChordSegment[],
+          offsets: [] as number[],
         };
       });
       for (const { chord, anchor } of anchors) {
@@ -159,7 +178,21 @@ export function sheetLines(
           (w) =>
             anchor.char_index >= w.start_char && anchor.char_index < w.end_char,
         );
-        if (target) target.chords.push(chord);
+        if (target) {
+          target.chords.push(chord);
+          target.offsets.push(anchor.char_index - target.start_char);
+        }
+      }
+      // Dentro de una palabra los acordes se leen de izquierda a derecha.
+      for (const w of words) {
+        if (w.chords.length < 2) continue;
+        const order = w.chords
+          .map((_, k) => k)
+          .sort((a, b) => w.offsets[a] - w.offsets[b] || a - b);
+        const sorted = order.map((k) => w.chords[k]);
+        const offsets = order.map((k) => w.offsets[k]);
+        w.chords = sorted;
+        w.offsets = offsets;
       }
       const phrase: SheetLine = {
         lyric_index,
@@ -193,4 +226,79 @@ export function sheetLines(
   });
   // A phrase boundary does not introduce another chord change.
   return phrases;
+}
+
+/**
+ * La letra sigue a los acordes colocados a mano: cada acorde fija en el tiempo la
+ * sílaba sobre la que está escrito. Entre dos acordes fijados el tiempo se reparte
+ * linealmente; antes y después se conserva la velocidad original de la frase.
+ * Solo es una vista derivada: no modifica lo guardado.
+ */
+export function alignLyrics(
+  lyrics: LyricSegment[],
+  chords: ChordSegment[],
+): LyricSegment[] {
+  const pins = new Map<number, { c: number; t: number }[]>();
+  for (const chord of chords) {
+    const a = chord.lyric_anchor;
+    if (!a || chord.label === "N" || !lyrics[a.lyric_index]) continue;
+    const list = pins.get(a.lyric_index) ?? [];
+    list.push({ c: a.char_index, t: chord.start_ms });
+    pins.set(a.lyric_index, list);
+  }
+  if (!pins.size) return lyrics;
+  return lyrics.map((lyric, index) => {
+    const raw = pins.get(index);
+    if (!raw) return lyric;
+    const length = Array.from(lyric.text).length;
+    const mpc = (lyric.end_ms - lyric.start_ms) / Math.max(length, 1);
+    const points: { c: number; t: number }[] = [];
+    for (const p of [...raw].sort((x, y) => x.c - y.c || x.t - y.t)) {
+      const last = points.at(-1);
+      if (last && (p.c <= last.c || p.t < last.t)) continue;
+      points.push(p);
+    }
+    const first = points[0];
+    const last = points[points.length - 1];
+    const curve = [
+      ...(first.c > 0
+        ? [{ c: 0, t: Math.max(0, first.t - first.c * mpc) }]
+        : []),
+      ...points,
+      ...(last.c < length
+        ? [{ c: length, t: last.t + (length - last.c) * mpc }]
+        : []),
+    ];
+    const at = (c: number) => {
+      if (c <= curve[0].c) return curve[0].t;
+      for (let i = 1; i < curve.length; i++) {
+        const a = curve[i - 1];
+        const b = curve[i];
+        if (c <= b.c)
+          return b.c === a.c
+            ? b.t
+            : a.t + ((b.t - a.t) * (c - a.c)) / (b.c - a.c);
+      }
+      return curve[curve.length - 1].t;
+    };
+    const words = wordSpans(lyric.text).map((w) => ({
+      text: w.text,
+      start_char: w.start_char,
+      end_char: w.end_char,
+      start_ms: Math.round(at(w.start_char)),
+      end_ms: Math.max(
+        Math.round(at(w.start_char)) + 1,
+        Math.round(at(w.end_char)),
+      ),
+    }));
+    return {
+      ...lyric,
+      start_ms: Math.round(curve[0].t),
+      end_ms: Math.max(
+        Math.round(curve[0].t) + 1,
+        Math.round(curve[curve.length - 1].t),
+      ),
+      words,
+    };
+  });
 }

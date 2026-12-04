@@ -101,6 +101,25 @@ pub(crate) struct Word {
     start_ms: u64,
     end_ms: u64,
     pub chords: Vec<usize>,
+    /// Caracteres desde el inicio de la palabra hasta la sílaba de cada acorde.
+    pub offsets: Vec<usize>,
+}
+
+impl Word {
+    /// Acordes escritos sobre su sílaba (fuente monoespaciada), sin espacio final.
+    pub(crate) fn chord_line(&self, chords: &[ChordSegment]) -> String {
+        let mut line = String::new();
+        let mut col = 0usize;
+        for (&index, &offset) in self.chords.iter().zip(&self.offsets) {
+            let gap = offset.saturating_sub(col);
+            let label = &chords[index].label;
+            line.push_str(&" ".repeat(gap));
+            line.push_str(label);
+            line.push(' ');
+            col += gap + label.chars().count() + 1;
+        }
+        line.trim_end().to_string()
+    }
 }
 
 pub(crate) struct Row {
@@ -165,23 +184,27 @@ fn chord_rows(lyrics: &[LyricSegment], anchors: &[Option<LyricAnchor>]) -> Vec<R
                 if kind == RowKind::Lyric {
                     rank += 1;
                 }
-                let attached = anchors
+                let mut attached: Vec<(usize, usize)> = anchors
                     .iter()
                     .enumerate()
-                    .filter(|(_, a)| {
-                        a.as_ref().is_some_and(|a| {
-                            a.lyric_index == index
-                                && a.char_index >= start_char
-                                && a.char_index < end_char
-                        })
+                    .filter_map(|(i, a)| {
+                        a.as_ref()
+                            .filter(|a| {
+                                a.lyric_index == index
+                                    && a.char_index >= start_char
+                                    && a.char_index < end_char
+                            })
+                            .map(|a| (a.char_index - start_char, i))
                     })
-                    .map(|(i, _)| i)
                     .collect();
+                attached.sort();
+                let (offsets, attached): (Vec<usize>, Vec<usize>) = attached.into_iter().unzip();
                 words.push(Word {
                     text,
                     start_ms,
                     end_ms,
                     chords: attached,
+                    offsets,
                 });
             }
             let phrase = Row {
@@ -272,12 +295,7 @@ pub fn render(song: &SongDocument) -> String {
         let mut top = String::new();
         let mut bottom = String::new();
         for word in row.words {
-            let labels = word
-                .chords
-                .iter()
-                .map(|c| chords[*c].label.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
+            let labels = word.chord_line(&chords);
             let width = word.text.chars().count().max(labels.chars().count());
             top.push_str(&labels);
             top.push_str(&" ".repeat(width - labels.chars().count() + 1));

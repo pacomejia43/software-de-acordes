@@ -128,21 +128,37 @@ export function insertChord(
   return [...before, make(at, end), ...after];
 }
 
-/** Drag a chord to another word: it now changes where that word is sung. */
-export function moveChord(
+/**
+ * Arrastrar un acorde a otra sílaba: conserva su tiempo y fija esa sílaba a él.
+ * El acorde no se mueve en el tiempo (ni antes ni después).
+ */
+export function rebindChord(
+  chords: ChordSegment[],
+  index: number,
+  anchor: LyricAnchor,
+): ChordSegment[] {
+  if (!chords[index]) return chords;
+  const cue = chordRepresentatives(chords).get(chords[index]);
+  return chords.map((c) => (c === cue ? { ...c, lyric_anchor: anchor } : c));
+}
+
+/** Cambia el instante exacto del acorde (segundos escritos o posición de la onda). */
+export function retimeChord(
   chords: ChordSegment[],
   index: number,
   atMs: number,
-  anchor: LyricAnchor,
   durationMs: number,
 ): ChordSegment[] | null {
   const chord = chords[index];
   if (!chord) return null;
+  const cue = chordRepresentatives(chords).get(chord) ?? chord;
+  if (Math.round(atMs) === cue.start_ms) return chords;
+  const cueIndex = chords.indexOf(cue);
   return insertChord(
-    deleteChord(chords, index),
+    deleteChord(chords, cueIndex),
     atMs,
-    chord.label,
-    anchor,
+    cue.label,
+    cue.lyric_anchor ?? null,
     durationMs,
   );
 }

@@ -21,7 +21,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
-import { sheetLines, type SheetLine } from "../lib/chordSheet";
+import { chordColumns, sheetLines, type SheetLine } from "../lib/chordSheet";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { activeAt, clock } from "../lib/timeline";
 import { beatAt } from "../lib/practiceTiming";
@@ -54,7 +54,6 @@ function useFrameTime(
 
 const NO_NOTES: SongNote[] = [];
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-const chars = (label: string) => Array.from(label).length;
 
 interface RowProps {
   line: SheetLine;
@@ -103,7 +102,8 @@ const Row = memo(function Row({
                 );
         const sung = state === "now" && t >= word.end_ms;
         const singing = state === "now" && t >= word.start_ms && !sung;
-        const width = word.chords.reduce((n, c) => n + chars(c.label) + 1, -1);
+        const columns = chordColumns(word);
+        const width = columns.width;
         return (
           <Fragment key={j}>
             <span
@@ -127,6 +127,7 @@ const Row = memo(function Row({
                           className="tp-chord"
                           data-state={chordState}
                           data-chord={c.label}
+                          style={{ marginLeft: `${columns.gaps[k]}ch` }}
                         >
                           {c.label}
                         </span>

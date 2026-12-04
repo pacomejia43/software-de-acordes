@@ -373,3 +373,130 @@
   font-weight: 600;
   color: #303d50;
 }
+
+/* Arrastre por puntero: sin el cursor de "prohibido" del arrastre nativo */
+.sheet-chords button.editable,
+.sheet-instrumental button.editable {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sheet-instrumental button {
+  touch-action: none;
+}
+.chord-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #245bb5;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+.drop-caret {
+  position: fixed;
+  z-index: 49;
+  width: 3px;
+  margin-left: -1px;
+  background: #e6a700;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.chord-add-pop {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: 280px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #b9c6dc;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  font-size: 14px;
+}
+.chord-add-pop label {
+  display: grid;
+  gap: 3px;
+  font-size: 12.5px;
+  color: #4a5a72;
+}
+.chord-add-pop .chord-input {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.chord-add-actions {
+  display: flex;
+  gap: 8px;
+}
+.chord-time-bar {
+  min-height: 52px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  background: #fff8e1;
+  border-bottom: 1px solid #ecd48a;
+}
+.chord-time-bar input {
+  width: 84px;
+}
+.waveform .chord-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: #e6a700;
+  pointer-events: none;
+  z-index: 2;
+}
+.waveform .chord-marker::after {
+  content: attr(data-label);
+  position: absolute;
+  top: -2px;
+  left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a5200;
+  white-space: nowrap;
+}
+
+.title-editor {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  border: 2px solid #245bb5;
+  border-radius: 6px;
+  background: #fff;
+}
+h1 .title-editor {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.renaming-title {
+  cursor: text;
+}
+.sheet-instrumental button.editable {
+  cursor: grab;
+}
+.lyric-dialog {
+  width: min(680px, 94vw);
+}
+.lyric-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 260px;
+}

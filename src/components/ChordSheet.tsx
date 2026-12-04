@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Music2 } from "lucide-react";
+import { Check, Music2, Timer, X } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
-import { sheetLines, chordAnchor } from "../lib/chordSheet";
+import { sheetLines, chordAnchor, chordColumns } from "../lib/chordSheet";
 import { activeAt, clock } from "../lib/timeline";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { currentChordPosition, scrollForChord } from "../lib/chordFollow";
@@ -11,14 +11,121 @@ export interface DropTarget {
   char_index: number;
   start_ms: number;
 }
-/** Direct editing: drag to move, double click to rename or add, Delete to remove. */
+/**
+ * Edición directa: arrastrar cambia la sílaba (el tiempo del acorde no cambia),
+ * doble clic renombra o añade, Supr quita. El arrastre usa eventos de puntero
+ * porque el arrastre nativo de HTML queda bloqueado en la ventana de Tauri.
+ */
 export interface ChordSheetEdit {
   selected: ChordSegment | null;
   onSelect: (chord: ChordSegment | null) => void;
   onReplace: (chord: ChordSegment, label: string) => void;
   onDelete: (chord: ChordSegment) => void;
   onMove: (chord: ChordSegment, target: DropTarget) => void;
-  onAdd: (target: DropTarget, label: string) => void;
+  onAdd: (target: DropTarget, label: string, start_ms: number) => void;
+}
+
+/** Índice (en caracteres) de la letra bajo la posición x y su caja en pantalla. */
+function charAtPoint(el: Element | null, x: number) {
+  const node = el?.firstChild;
+  if (!node || node.nodeType !== Node.TEXT_NODE) return null;
+  const units = Array.from(node.textContent ?? "");
+  if (!units.length) return null;
+  const range = document.createRange();
+  let offset = 0;
+  for (let i = 0; i < units.length; i++) {
+    range.setStart(node, offset);
+    range.setEnd(node, offset + units[i].length);
+    const rect = range.getBoundingClientRect();
+    if (x < rect.right || i === units.length - 1)
+      return { index: i, rect, length: units.length };
+    offset += units[i].length;
+  }
+  return null;
+}
+
+interface Hit {
+  line: number;
+  word: number;
+  char: number;
+  caret: { left: number; top: number; height: number };
+}
+
+function AddChordForm({
+  defaultMs,
+  playerMs,
+  anchorWord,
+  position,
+  onCommit,
+  onCancel,
+}: {
+  defaultMs: number;
+  playerMs: number;
+  anchorWord: string;
+  position: { left: number; top: number };
+  onCommit: (label: string, ms: number) => void;
+  onCancel: () => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [seconds, setSeconds] = useState((defaultMs / 1000).toFixed(1));
+  const ms = Math.round(Number(seconds) * 1000);
+  const ok = !!label.trim() && seconds.trim() !== "" && Number.isFinite(ms);
+  return (
+    <form
+      className="chord-add-pop"
+      role="dialog"
+      aria-label="Añadir acorde"
+      style={position}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) onCommit(label.trim(), ms);
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") onCancel();
+      }}
+    >
+      <strong>Acorde sobre «{anchorWord}»</strong>
+      <label>
+        Acorde
+        <input
+          className="chord-input"
+          aria-label="Nombre del acorde"
+          value={label}
+          maxLength={32}
+          autoFocus
+          onChange={(e) => setLabel(e.target.value)}
+        />
+      </label>
+      <label>
+        Segundo
+        <input
+          className="chord-input"
+          aria-label="Segundo en que suena"
+          type="number"
+          min={0}
+          step={0.1}
+          value={seconds}
+          onChange={(e) => setSeconds(e.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="text-button"
+        onClick={() => setSeconds((playerMs / 1000).toFixed(1))}
+      >
+        <Timer size={13} /> Usar posición del reproductor ({clock(playerMs)})
+      </button>
+      <div className="chord-add-actions">
+        <button type="submit" className="button small primary" disabled={!ok}>
+          <Check size={14} /> Añadir
+        </button>
+        <button type="button" className="button small" onClick={onCancel}>
+          <X size={14} /> Cancelar
+        </button>
+      </div>
+    </form>
+  );
 }
 
 function ChordInput({
@@ -76,8 +183,20 @@ export function ChordSheet({
   edit?: ChordSheetEdit;
 }) {
   const [inline, setInline] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
-  const dragging = useRef<ChordSegment | null>(null);
+  const [drag, setDrag] = useState<{
+    chord: ChordSegment;
+    x: number;
+    y: number;
+    hit: Hit | null;
+  } | null>(null);
+  const [adding, setAdding] = useState<{
+    line: number;
+    word: number;
+    char: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const suppressClick = useRef(false);
   const sheet = useRef<HTMLDivElement>(null);
   const displayChords = useMemo(() => readableChords(chords), [chords]);
   const representatives = useMemo(
@@ -168,6 +287,93 @@ export function ChordSheet({
       });
     onFollowChange?.(false);
   };
+  const hitAt = (x: number, y: number): Hit | null => {
+    const root = sheet.current;
+    const found = document.elementFromPoint(x, y);
+    const wordEl = found?.closest<HTMLElement>(".chord-word[data-pos]");
+    if (!root || !wordEl || !root.contains(wordEl)) return null;
+    const [li, wi] = wordEl.dataset.pos!.split(":").map(Number);
+    const line = lines[li];
+    const word = line?.words[wi];
+    if (!word || line.kind !== "lyric") return null;
+    const hit = charAtPoint(wordEl.querySelector(".sheet-word-text"), x);
+    if (!hit) return null;
+    return {
+      line: li,
+      word: wi,
+      char: word.start_char + hit.index,
+      caret: {
+        left: hit.rect.left,
+        top: hit.rect.top,
+        height: hit.rect.height,
+      },
+    };
+  };
+  const startDrag = (event: React.PointerEvent, chord: ChordSegment) => {
+    if (!edit || event.button !== 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let started = false;
+    let last = { x: startX, y: startY };
+    let scroller = 0;
+    const update = () =>
+      setDrag({ chord, x: last.x, y: last.y, hit: hitAt(last.x, last.y) });
+    const finish = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      clearInterval(scroller);
+      if (!started) return;
+      document.body.style.cursor = "";
+      suppressClick.current = true;
+      setTimeout(() => (suppressClick.current = false), 0);
+      const hit = commit ? hitAt(last.x, last.y) : null;
+      setDrag(null);
+      const word = hit && lines[hit.line].words[hit.word];
+      if (hit && word)
+        edit.onMove(chord, {
+          lyric_index: word.lyric_index,
+          char_index: hit.char,
+          start_ms: chord.start_ms,
+        });
+    };
+    const move = (e: PointerEvent) => {
+      last = { x: e.clientX, y: e.clientY };
+      if (!started) {
+        if (Math.hypot(last.x - startX, last.y - startY) < 5) return;
+        started = true;
+        edit.onSelect(chord);
+        document.body.style.cursor = "grabbing";
+        scroller = window.setInterval(() => {
+          const root = sheet.current;
+          if (!root) return;
+          const box = root.getBoundingClientRect();
+          const edge = 44;
+          const dy =
+            last.y < box.top + edge ? -14 : last.y > box.bottom - edge ? 14 : 0;
+          const dx =
+            last.x < box.left + edge ? -14 : last.x > box.right - edge ? 14 : 0;
+          if (dx || dy) {
+            root.scrollBy(dx, dy);
+            update();
+          }
+        }, 32);
+      }
+      update();
+    };
+    const up = () => finish(true);
+    const cancel = () => finish(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      finish(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+  };
   return (
     <div
       ref={sheet}
@@ -233,29 +439,11 @@ export function ChordSheet({
             {line.words.map((word, j) => (
               <Fragment key={j}>
                 <span
-                  className={`chord-word ${over === `${i}:${j}` ? "drop-over" : ""}`}
+                  className={`chord-word ${drag?.hit?.line === i && drag.hit.word === j ? "drop-over" : ""}`}
                   data-word={word.text}
-                  onDragOver={(e) => {
-                    if (!edit || !dragging.current) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    if (over !== `${i}:${j}`) setOver(`${i}:${j}`);
-                  }}
-                  onDragLeave={() => over === `${i}:${j}` && setOver(null)}
-                  onDrop={(e) => {
-                    if (!edit || !dragging.current) return;
-                    e.preventDefault();
-                    const chord = dragging.current;
-                    dragging.current = null;
-                    setOver(null);
-                    edit.onMove(chord, {
-                      lyric_index: word.lyric_index,
-                      char_index: word.start_char,
-                      start_ms: word.start_ms,
-                    });
-                  }}
+                  data-pos={line.kind === "lyric" ? `${i}:${j}` : undefined}
                   style={{
-                    minWidth: `${Math.max(Array.from(word.text).length, word.chords.map((c) => Array.from(c.label).length).reduce((a, b) => a + b + 1, 0) - 1)}ch`,
+                    minWidth: `${Math.max(Array.from(word.text).length, chordColumns(word).width)}ch`,
                   }}
                 >
                   <span className="sheet-chords">
@@ -273,18 +461,11 @@ export function ChordSheet({
                               />
                             ) : (
                               <button
-                                draggable={edit ? true : undefined}
-                                onDragStart={(e) => {
-                                  if (!edit) return;
-                                  dragging.current = c;
-                                  e.dataTransfer.effectAllowed = "move";
-                                  e.dataTransfer.setData("text/plain", c.label);
-                                  edit.onSelect(c);
+                                style={{
+                                  marginLeft: `${chordColumns(word).gaps[k]}ch`,
                                 }}
-                                onDragEnd={() => {
-                                  dragging.current = null;
-                                  setOver(null);
-                                }}
+                                onPointerDown={(e) => startDrag(e, c)}
+                                onDragStart={(e) => e.preventDefault()}
                                 onDoubleClick={() =>
                                   edit && setInline(`${i}:${j}:${k}`)
                                 }
@@ -329,44 +510,31 @@ export function ChordSheet({
                                     : undefined
                                 }
                                 onClick={() => {
+                                  if (suppressClick.current) return;
                                   edit?.onSelect(c);
-                                  onSeek(Math.max(c.start_ms, line.start_ms));
+                                  onSeek(c.start_ms);
                                 }}
                               >
                                 {c.label}
                               </button>
                             )}
-                            {k < word.chords.length - 1 ? " " : null}
                           </Fragment>
                         ))
-                      : edit && inline === `add:${i}:${j}`
-                        ? null
-                        : "\u00a0"}
-                    {edit && inline === `add:${i}:${j}` && (
-                      <ChordInput
-                        initial=""
-                        onCommit={(label) => {
-                          setInline(null);
-                          edit.onAdd(
-                            {
-                              lyric_index: word.lyric_index,
-                              char_index: word.start_char,
-                              start_ms: word.start_ms,
-                            },
-                            label,
-                          );
-                        }}
-                        onCancel={() => setInline(null)}
-                      />
-                    )}
+                      : "\u00a0"}
                   </span>
                   <span
                     className="sheet-word-text"
-                    onDoubleClick={() =>
-                      edit &&
-                      line.kind === "lyric" &&
-                      setInline(`add:${i}:${j}`)
-                    }
+                    onDoubleClick={(e) => {
+                      if (!edit || line.kind !== "lyric") return;
+                      const hit = charAtPoint(e.currentTarget, e.clientX);
+                      setAdding({
+                        line: i,
+                        word: j,
+                        char: word.start_char + (hit?.index ?? 0),
+                        left: Math.min(e.clientX, window.innerWidth - 300),
+                        top: Math.min(e.clientY + 18, window.innerHeight - 260),
+                      });
+                    }}
                   >
                     {word.text}
                   </span>
@@ -401,6 +569,7 @@ export function ChordSheet({
                   key={i}
                   className={[
                     i === instrumentalIndex ? "active" : "",
+                    edit ? "editable" : "",
                     edit?.selected === c ? "selected" : "",
                   ]
                     .filter(Boolean)
@@ -413,7 +582,10 @@ export function ChordSheet({
                   }
                   data-chord={c.label}
                   onDoubleClick={() => edit && setInline(`inst:${i}`)}
+                  onPointerDown={(e) => startDrag(e, c)}
+                  onDragStart={(e) => e.preventDefault()}
                   onClick={() => {
+                    if (suppressClick.current) return;
                     edit?.onSelect(c);
                     onSeek(c.start_ms);
                   }}
@@ -425,6 +597,48 @@ export function ChordSheet({
             )}
           </div>
         </div>
+      )}
+      {edit && adding && lines[adding.line]?.words[adding.word] && (
+        <AddChordForm
+          anchorWord={lines[adding.line].words[adding.word].text}
+          defaultMs={lines[adding.line].words[adding.word].start_ms}
+          playerMs={time}
+          position={{ left: adding.left, top: adding.top }}
+          onCancel={() => setAdding(null)}
+          onCommit={(label, ms) => {
+            const word = lines[adding.line].words[adding.word];
+            setAdding(null);
+            edit.onAdd(
+              {
+                lyric_index: word.lyric_index,
+                char_index: adding.char,
+                start_ms: ms,
+              },
+              label,
+              ms,
+            );
+          }}
+        />
+      )}
+      {drag && (
+        <>
+          <div
+            className="chord-ghost"
+            style={{ left: drag.x + 10, top: drag.y + 10 }}
+          >
+            {drag.chord.label}
+          </div>
+          {drag.hit && (
+            <div
+              className="drop-caret"
+              style={{
+                left: drag.hit.caret.left,
+                top: drag.hit.caret.top,
+                height: drag.hit.caret.height,
+              }}
+            />
+          )}
+        </>
       )}
     </div>
   );

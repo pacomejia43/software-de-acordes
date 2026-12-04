@@ -22,7 +22,6 @@ import {
   X,
   Minus,
   Plus,
-  Crosshair,
   Trash2,
   Upload,
   Undo2,
@@ -33,6 +32,7 @@ import {
 import { api } from "../lib/ipc";
 import { clampShift, formatTone } from "../lib/tone";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
+import { alignLyrics } from "../lib/chordSheet";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import type {
   ChordSegment,
@@ -42,14 +42,16 @@ import type {
   StemTrack,
   StemName,
 } from "../lib/types";
-import { SongEditor } from "./SongEditor";
+import { TitleEditor } from "./TitleEditor";
+import { applyLyricText, lyricsToText } from "../lib/lyricText";
 import { ChordSheet, type ChordSheetEdit } from "./ChordSheet";
 import { Teleprompter } from "./Teleprompter";
 import {
   deleteChord,
   editableChords,
   insertChord,
-  moveChord,
+  rebindChord,
+  retimeChord,
   replaceChord,
 } from "../lib/chordEdit";
 import { SongChordDiagrams } from "./SongChordDiagrams";
@@ -77,6 +79,7 @@ interface Props {
   onOpenChords: (label?: string) => void;
   onDelete: () => Promise<void>;
   onPrepareStems: () => Promise<void>;
+  onRename: (title: string) => Promise<void>;
 }
 export function SongWorkspace({
   song,
@@ -91,6 +94,7 @@ export function SongWorkspace({
   onOpenChords,
   onDelete,
   onPrepareStems,
+  onRename,
 }: Props) {
   const [lyrics, setLyrics] = useState<LyricSegment[]>(
     song.edits.lyrics ?? song.lyrics,
@@ -98,31 +102,30 @@ export function SongWorkspace({
   const [chords, setChords] = useState<ChordSegment[]>(
     song.edits.chords ?? song.chords,
   );
-  const [editing, setEditing] = useState(false);
-  type View = "prompter" | "sheet" | "chords";
+  type View = "prompter" | "edit";
   const [view, setViewState] = useState<View>(() => {
     try {
-      const saved = localStorage.getItem("mis-acordes.view");
-      return saved === "sheet" || saved === "chords" ? saved : "prompter";
+      return localStorage.getItem("mis-acordes.view") === "edit"
+        ? "edit"
+        : "prompter";
     } catch {
       return "prompter";
     }
   });
   const setView = (next: View) => {
     setViewState(next);
-    setEditing(false);
     setSelectedChord(null);
     try {
-      localStorage.setItem(
-        "mis-acordes.view",
-        next === "chords" ? "sheet" : next,
-      );
+      localStorage.setItem("mis-acordes.view", next);
     } catch {
       /* the preference is optional */
     }
   };
+  const [lyricDialog, setLyricDialog] = useState(false);
+  const [renamingTitle, setRenamingTitle] = useState(false);
   const [selectedChord, setSelectedChord] = useState<ChordSegment | null>(null);
   const chordHistory = useRef<ChordSegment[][]>([]);
+  const reselect = useRef<{ label: string; start_ms: number } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [time, setTime] = useState(0);
@@ -133,7 +136,6 @@ export function SongWorkspace({
   const [showHistory, setShowHistory] = useState(false);
   const [showSequence, setShowSequence] = useState(false);
   const [textSize, setTextSize] = useState(20);
-  const [following, setFollowing] = useState(true);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [auditionLoop, setAuditionLoop] = useState<{
     start_ms: number;
@@ -174,7 +176,7 @@ export function SongWorkspace({
     preview,
     dismiss: dismissPreview,
   } = useChordPreview();
-  useEffect(dismissPreview, [dismissPreview, editing, song.id, song.revision]);
+  useEffect(dismissPreview, [dismissPreview, view, song.id, song.revision]);
   const audio = useRef<HTMLAudioElement>(null);
   const playbackSettings = auditionLoop
     ? {
@@ -271,7 +273,6 @@ export function SongWorkspace({
       setAudioError(false);
       setTime(0);
       setPlaying(false);
-      setFollowing(true);
       setVoiceOff(false);
       setStemGains({ vocals: 1, bass: 1, drums: 1, other: 1 });
     }
@@ -336,32 +337,55 @@ export function SongWorkspace({
       const index = editBase.indexOf(cue);
       if (index >= 0) commitChords(deleteChord(editBase, index));
     },
+    // Arrastrar solo cambia la sílaba: el segundo del acorde no se mueve.
     onMove: (cue, target) => {
       const index = editBase.indexOf(cue);
       if (index < 0) return;
       commitChords(
-        moveChord(
-          editBase,
-          index,
-          target.start_ms,
-          { lyric_index: target.lyric_index, char_index: target.char_index },
-          song.duration_ms,
-        ),
-        "No hay espacio para el acorde en esa palabra.",
+        rebindChord(editBase, index, {
+          lyric_index: target.lyric_index,
+          char_index: target.char_index,
+        }),
       );
     },
-    onAdd: (target, label) =>
+    onAdd: (target, label, start_ms) =>
       commitChords(
         insertChord(
           editBase,
-          target.start_ms,
+          start_ms,
           label,
           { lyric_index: target.lyric_index, char_index: target.char_index },
           song.duration_ms,
         ),
-        "No hay espacio para añadir un acorde en esa palabra.",
+        "No hay espacio para añadir un acorde en ese segundo.",
       ),
   };
+  // Cambiar el segundo de un acorde mantiene su sílaba y lo deja seleccionado.
+  const retimeSelected = (ms: number) => {
+    if (!selectedChord) return;
+    const index = editBase.indexOf(selectedChord);
+    if (index < 0) return;
+    const at = Math.max(0, Math.min(song.duration_ms - 1, Math.round(ms)));
+    const next = retimeChord(editBase, index, at, song.duration_ms);
+    if (!next) {
+      notify("No hay espacio para el acorde en ese segundo.", true);
+      return;
+    }
+    chordHistory.current = [...chordHistory.current.slice(-49), chords];
+    reselect.current = { label: selectedChord.label, start_ms: at };
+    setChords(next);
+    markDirty();
+  };
+  useEffect(() => {
+    const wanted = reselect.current;
+    if (!wanted) return;
+    reselect.current = null;
+    setSelectedChord(
+      editBase.find(
+        (c) => c.label === wanted.label && c.start_ms === wanted.start_ms,
+      ) ?? null,
+    );
+  }, [editBase]);
   const viewChords = useMemo(() => {
     const shift = practice.settings.transpose - practice.settings.capo;
     if (!shift && !practice.settings.prefer_flats) return chords;
@@ -388,6 +412,11 @@ export function SongWorkspace({
   const sequenceChords = useMemo(
     () => displayChords.filter((c) => representatives.get(c) === c),
     [displayChords, representatives],
+  );
+  // La letra se ve atada a los acordes: cada sílaba con acorde cae en su segundo.
+  const alignedLyrics = useMemo(
+    () => alignLyrics(lyrics, sequenceChords),
+    [lyrics, sequenceChords],
   );
   const activeChord = activeAt(displayChords, time);
   const nextChord = sequenceChords.find(
@@ -605,7 +634,10 @@ export function SongWorkspace({
     seek(time);
   };
   return (
-    <div className="song-workspace" {...previewBindings}>
+    <div
+      className="song-workspace"
+      {...(view === "edit" ? {} : previewBindings)}
+    >
       <div className="song-heading">
         <button
           className="icon-button"
@@ -615,7 +647,26 @@ export function SongWorkspace({
         >
           <ArrowLeft size={21} />
         </button>
-        <h1 title={song.title}>{song.title}</h1>
+        {renamingTitle ? (
+          <h1>
+            <TitleEditor
+              title={song.title}
+              onCancel={() => setRenamingTitle(false)}
+              onCommit={(title) => {
+                setRenamingTitle(false);
+                void onRename(title);
+              }}
+            />
+          </h1>
+        ) : (
+          <h1
+            title={`${song.title} (doble clic para renombrar)`}
+            className="renaming-title"
+            onDoubleClick={() => setRenamingTitle(true)}
+          >
+            {song.title}
+          </h1>
+        )}
         <div className="song-heading-actions">
           <button
             className="button"
@@ -898,6 +949,16 @@ export function SongWorkspace({
                   disabled={!audioSource}
                   onChange={(e) => seek(Number(e.target.value))}
                 />
+                {selectedChord && selectedChord.label !== "N" && (
+                  <div
+                    className="chord-marker"
+                    data-testid="chord-marker"
+                    data-label={`${selectedChord.label} · ${(selectedChord.start_ms / 1000).toFixed(1)} s`}
+                    style={{
+                      left: `${(selectedChord.start_ms / song.duration_ms) * 100}%`,
+                    }}
+                  />
+                )}
                 <div
                   className="playhead"
                   style={{ left: `${(time / song.duration_ms) * 100}%` }}
@@ -1055,7 +1116,7 @@ export function SongWorkspace({
               }}
             />
           </section>
-          {!editing && (
+          {
             <PracticeTools
               settings={practice.settings}
               contentRevision={song.revision}
@@ -1100,7 +1161,7 @@ export function SongWorkspace({
               onReview={correctChord}
               onAudition={audition}
             />
-          )}
+          }
           {auditionLoop && (
             <div className="review-loop-status">
               <span>Revisión en bucle</span>
@@ -1113,53 +1174,37 @@ export function SongWorkspace({
             </div>
           )}
           {transport.error && <p className="field-error">{transport.error}</p>}
-          {editing &&
+          {view === "edit" &&
             (practice.settings.transpose !== 0 ||
               practice.settings.capo !== 0) && (
               <p className="notice">
                 Las correcciones se guardan en el tono original.
               </p>
             )}
-          {!editing && (
+          {
             <SongChordDiagrams
               chords={viewChords}
               activeLabel={activeChord?.label}
               onOpen={onOpenChords}
             />
-          )}
+          }
           <div className="results-toolbar">
             <div className="results-tabs">
               <button
-                className={!editing && view === "prompter" ? "selected" : ""}
+                className={view === "prompter" ? "selected" : ""}
                 aria-label="Teleprompter"
                 onClick={() => setView("prompter")}
               >
                 Teleprompter
               </button>
               <button
-                className={!editing && view === "sheet" ? "selected" : ""}
-                aria-label="Acompañamiento"
-                onClick={() => setView("sheet")}
-              >
-                Letra y acordes
-              </button>
-              <button
-                className={!editing && view === "chords" ? "selected" : ""}
-                aria-label="Editar acordes"
+                className={view === "edit" ? "selected" : ""}
+                aria-label="Editar letra y acordes"
                 disabled={busy}
-                onClick={() => setView("chords")}
+                onClick={() => setView("edit")}
               >
-                <MousePointer2 size={17} /> Editar acordes
-                {dirty && !editing ? " *" : ""}
-              </button>
-              <button
-                className={editing ? "selected" : ""}
-                aria-label="Editar resultado"
-                disabled={busy}
-                onClick={() => setEditing(true)}
-              >
-                <Pencil size={18} /> Editar texto y tiempos
-                {dirty && editing ? " *" : ""}
+                <MousePointer2 size={17} /> Editar letra y acordes
+                {dirty ? " *" : ""}
               </button>
             </div>
             <div className="result-actions">
@@ -1178,43 +1223,31 @@ export function SongWorkspace({
                   Guardar
                 </button>
               )}
-              {!editing && view === "chords" && (
-                <button
-                  className="button"
-                  aria-label="Deshacer cambio de acordes"
-                  disabled={!chordHistory.current.length}
-                  onClick={undoChords}
-                >
-                  <Undo2 size={17} /> Deshacer
-                </button>
-              )}
-              {!editing && view !== "prompter" && (
+              {view === "edit" && (
                 <>
-                  {view === "sheet" && (
-                    <button
-                      className="button follow-toggle"
-                      aria-label="Seguir acorde actual"
-                      aria-pressed={following}
-                      disabled={!displayChords.some((c) => c.label !== "N")}
-                      title={
-                        following
-                          ? "Desactivar seguimiento automático"
-                          : "Volver al acorde actual y seguirlo"
-                      }
-                      onClick={() => setFollowing(!following)}
-                    >
-                      <Crosshair size={17} /> Seguir
-                    </button>
-                  )}
-                  {view === "sheet" && (
-                    <button
-                      className="button sequence-toggle"
-                      aria-pressed={showSequence}
-                      onClick={() => setShowSequence(!showSequence)}
-                    >
-                      Secuencia
-                    </button>
-                  )}
+                  <button
+                    className="button"
+                    aria-label="Editar letra"
+                    disabled={busy || saving}
+                    onClick={() => setLyricDialog(true)}
+                  >
+                    <Pencil size={17} /> Editar letra
+                  </button>
+                  <button
+                    className="button"
+                    aria-label="Deshacer cambio de acordes"
+                    disabled={!chordHistory.current.length}
+                    onClick={undoChords}
+                  >
+                    <Undo2 size={17} /> Deshacer
+                  </button>
+                  <button
+                    className="button sequence-toggle"
+                    aria-pressed={showSequence}
+                    onClick={() => setShowSequence(!showSequence)}
+                  >
+                    Secuencia
+                  </button>
                   <div className="text-zoom">
                     <button
                       className="icon-button"
@@ -1238,35 +1271,14 @@ export function SongWorkspace({
               )}
             </div>
           </div>
-          {editing ? (
-            <SongEditor
-              duration={song.duration_ms}
-              lyrics={lyrics}
-              chords={chords}
-              disabled={busy || saving}
-              error={validation}
-              onLyrics={(next) => {
-                setLyrics(next);
-                markDirty();
-              }}
-              onChords={(next) => {
-                setChords(next);
-                markDirty();
-              }}
-              onReset={() => {
-                setLyrics(song.lyrics);
-                setChords(song.chords);
-                markDirty();
-              }}
-            />
-          ) : view === "prompter" ? (
+          {view === "prompter" ? (
             <div className="results-grid">
               <section
                 className="lyrics-card prompter-card"
                 aria-label="Teleprompter"
               >
                 <Teleprompter
-                  lyrics={lyrics}
+                  lyrics={alignedLyrics}
                   chords={viewChords}
                   practice={practice.settings}
                   duration={song.duration_ms}
@@ -1287,11 +1299,13 @@ export function SongWorkspace({
                 />
               </section>
             </div>
-          ) : view === "chords" ? (
-            <div className="results-grid">
+          ) : (
+            <div
+              className={`results-grid ${showSequence ? "with-sequence" : ""}`}
+            >
               <section
                 className="lyrics-card chord-edit-card"
-                aria-label="Edición directa de acordes"
+                aria-label="Editar letra y acordes"
                 onKeyDown={(e) => {
                   if (
                     (e.ctrlKey || e.metaKey) &&
@@ -1304,46 +1318,102 @@ export function SongWorkspace({
                 }}
               >
                 <p className="edit-hint">
-                  <strong>Arrastra</strong> un acorde a otra palabra ·{" "}
+                  <strong>Arrastra</strong> un acorde justo sobre la sílaba
+                  donde cambia (su segundo no se mueve) ·{" "}
                   <strong>doble clic</strong> en un acorde para cambiarlo, o en
-                  una palabra para añadir uno · selecciona y pulsa{" "}
+                  la letra para añadir uno con su segundo · selecciona y pulsa{" "}
                   <kbd>Supr</kbd> para quitarlo · <kbd>Ctrl</kbd>+<kbd>Z</kbd>{" "}
                   deshace.
                   {(practice.settings.transpose !== 0 ||
                     practice.settings.capo !== 0) &&
                     " Se muestran en el tono original."}
                 </p>
+                {selectedChord && selectedChord.label !== "N" ? (
+                  <div
+                    className="chord-time-bar"
+                    role="group"
+                    aria-label="Segundo del acorde"
+                  >
+                    <strong>{selectedChord.label}</strong>
+                    <label>
+                      suena en el segundo{" "}
+                      <input
+                        key={selectedChord.start_ms}
+                        className="text-input time-input"
+                        aria-label="Segundo del acorde seleccionado"
+                        type="number"
+                        min={0}
+                        step={0.1}
+                        defaultValue={(selectedChord.start_ms / 1000).toFixed(
+                          1,
+                        )}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        onBlur={(e) => {
+                          const value = Math.round(
+                            Number(e.target.value) * 1000,
+                          );
+                          if (
+                            e.target.value !== "" &&
+                            Number.isFinite(value) &&
+                            value !== selectedChord.start_ms
+                          )
+                            retimeSelected(value);
+                        }}
+                      />
+                    </label>
+                    <button
+                      className="button small"
+                      aria-label="Adelantar 0,1 segundos"
+                      onClick={() =>
+                        retimeSelected(selectedChord.start_ms - 100)
+                      }
+                    >
+                      −0,1 s
+                    </button>
+                    <button
+                      className="button small"
+                      aria-label="Retrasar 0,1 segundos"
+                      onClick={() =>
+                        retimeSelected(selectedChord.start_ms + 100)
+                      }
+                    >
+                      +0,1 s
+                    </button>
+                    <button
+                      className="button small"
+                      onClick={() => retimeSelected(time)}
+                    >
+                      Usar posición del reproductor ({clock(time)})
+                    </button>
+                    <button
+                      className="button small"
+                      onClick={() => seek(selectedChord.start_ms)}
+                    >
+                      Ir aquí
+                    </button>
+                  </div>
+                ) : (
+                  <div className="chord-time-bar" role="status">
+                    <span>
+                      Selecciona un acorde para ver o cambiar el segundo en que
+                      suena.
+                    </span>
+                  </div>
+                )}
+                {!lyrics.length && (
+                  <p className="lyrics-info">
+                    Sin letra. Pulsa «Editar letra» para escribirla.
+                  </p>
+                )}
                 <ChordSheet
                   key={song.id}
-                  lyrics={lyrics}
+                  lyrics={alignedLyrics}
                   chords={editBase}
                   time={time}
                   onSeek={seek}
                   textSize={textSize}
                   follow={false}
                   edit={sheetEdit}
-                />
-              </section>
-            </div>
-          ) : (
-            <div
-              className={`results-grid ${showSequence ? "with-sequence" : ""}`}
-            >
-              <section className="lyrics-card" aria-label="Letra y acordes">
-                {!lyrics.length && (
-                  <p className="lyrics-info">
-                    Sin letra. Puedes añadirla en Editar.
-                  </p>
-                )}
-                <ChordSheet
-                  key={song.id}
-                  lyrics={lyrics}
-                  chords={displayChords}
-                  time={time}
-                  onSeek={seek}
-                  textSize={textSize}
-                  follow={following}
-                  onFollowChange={setFollowing}
                 />
               </section>
               {showSequence && (
@@ -1374,6 +1444,25 @@ export function SongWorkspace({
         </>
       )}
       {preview}
+      {lyricDialog && (
+        <LyricTextDialog
+          initial={lyricsToText(lyrics)}
+          onClose={() => setLyricDialog(false)}
+          onApply={(text) => {
+            const next = applyLyricText(lyrics, chords, text, song.duration_ms);
+            if (!next) {
+              notify("No cabe esa letra en la duración de la canción.", true);
+              return;
+            }
+            setLyricDialog(false);
+            chordHistory.current = [];
+            setLyrics(next.lyrics);
+            setChords(next.chords);
+            setSelectedChord(null);
+            markDirty();
+          }}
+        />
+      )}
       {deleteOpen && (
         <DeleteSongDialog
           title={song.title}
@@ -1394,6 +1483,64 @@ export function SongWorkspace({
           notify={notify}
         />
       )}
+    </div>
+  );
+}
+
+function LyricTextDialog({
+  initial,
+  onClose,
+  onApply,
+}: {
+  initial: string;
+  onClose: () => void;
+  onApply: (text: string) => void;
+}) {
+  const [text, setText] = useState(initial);
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="dialog lyric-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lyric-dialog-title"
+      >
+        <button
+          className="dialog-close icon-button"
+          aria-label="Cerrar edición de letra"
+          onClick={onClose}
+        >
+          <X size={20} />
+        </button>
+        <h2 id="lyric-dialog-title">Editar letra</h2>
+        <p>
+          Un renglón por frase. Lo que no cambies conserva su tiempo y sus
+          acordes; los renglones nuevos se reparten en el hueco que dejan los
+          vecinos. Al guardar, esta letra reemplaza a la de la app y la versión
+          automática no se puede recuperar.
+        </p>
+        <textarea
+          className="text-input lyric-textarea"
+          aria-label="Letra de la canción"
+          value={text}
+          rows={16}
+          spellCheck
+          autoFocus
+          onChange={(e) => setText(e.target.value)}
+        />
+        <div className="dialog-footer">
+          <button className="button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            className="button primary"
+            disabled={text === initial}
+            onClick={() => onApply(text)}
+          >
+            <Check size={16} /> Aplicar
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

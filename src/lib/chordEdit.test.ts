@@ -4,8 +4,9 @@ import {
   deleteChord,
   editableChords,
   insertChord,
-  moveChord,
+  rebindChord,
   replaceChord,
+  retimeChord,
 } from "./chordEdit";
 import { validateEdits } from "./timeline";
 import type { ChordSegment } from "./types";
@@ -114,24 +115,20 @@ describe("edición directa de acordes", () => {
     expect(insertChord(base(), 9900, "D", null, 10000)).toBeNull();
     expect(insertChord(base(), 5000, " ", null, 10000)).toBeNull();
   });
-  it("mover un acorde cambia dónde empieza y lo ancla a la palabra", () => {
-    const next = moveChord(
-      base(),
-      3,
-      1000,
-      { lyric_index: 0, char_index: 0 },
-      10000,
-    )!;
-    expect(next.map((c) => [c.label, c.start_ms, c.end_ms])).toEqual([
-      ["C", 0, 1000],
-      ["F", 1000, 2000],
-      ["G", 2000, 4000],
-      ["Am", 4000, 8000],
-    ]);
-    expect(next.find((c) => c.label === "F")!.lyric_anchor).toEqual({
-      lyric_index: 0,
-      char_index: 0,
-    });
+  it("rebindChord cambia la sílaba sin tocar el tiempo", () => {
+    const next = rebindChord(base(), 3, { lyric_index: 0, char_index: 2 });
+    expect(next.map((c) => [c.label, c.start_ms, c.end_ms])).toEqual(
+      base().map((c) => [c.label, c.start_ms, c.end_ms]),
+    );
+    expect(next[3].lyric_anchor).toEqual({ lyric_index: 0, char_index: 2 });
+    valid(next);
+  });
+  it("retimeChord mueve el segundo y conserva nombre y sílaba", () => {
+    const chords = rebindChord(base(), 3, { lyric_index: 0, char_index: 2 });
+    const next = retimeChord(chords, 3, 1000, 10000)!;
+    const moved = next.find((c) => c.label === "F")!;
+    expect(moved.start_ms).toBe(1000);
+    expect(moved.lyric_anchor).toEqual({ lyric_index: 0, char_index: 2 });
     valid(next);
   });
   it("no modifica la lista original", () => {
@@ -139,7 +136,8 @@ describe("edición directa de acordes", () => {
     const copy = JSON.stringify(chords);
     replaceChord(chords, 0, "Dm");
     deleteChord(chords, 1);
-    moveChord(chords, 3, 1000, { lyric_index: 0, char_index: 0 }, 10000);
+    rebindChord(chords, 3, { lyric_index: 0, char_index: 0 });
+    retimeChord(chords, 3, 1000, 10000);
     expect(JSON.stringify(chords)).toBe(copy);
   });
 });

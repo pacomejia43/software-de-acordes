@@ -164,3 +164,24 @@ fn export_does_not_drop_a_chord_anchored_to_a_section_heading() {
         );
     }
 }
+
+#[test]
+fn exports_put_the_chord_over_the_exact_syllable() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let mut song = store.create_song("Guía", "local").unwrap();
+    song.duration_ms = 4000;
+    song.lyrics = serde_json::from_value(
+        serde_json::json!([{"start_ms":0,"end_ms":4000,"text":"Qué casualidad"}]),
+    )
+    .unwrap();
+    song.chords=serde_json::from_value(serde_json::json!([
+        {"start_ms":0,"end_ms":2000,"label":"C","root":null,"quality":null,"score":1.0,"evidence_kind":"manual","engine_version":"test","lyric_anchor":{"lyric_index":0,"char_index":4}},
+        {"start_ms":2000,"end_ms":4000,"label":"G","root":null,"quality":null,"score":1.0,"evidence_kind":"manual","engine_version":"test","lyric_anchor":{"lyric_index":0,"char_index":10}}
+    ])).unwrap();
+    let text = export_text(&song);
+    // "Qué " son 4 columnas; la 'c' va en la 4 y la 'i' (índice 10) en la 10.
+    assert!(text.contains("    C     G\nQué casualidad\n"), "{text}");
+    let pro = mis_acordes_core::exports::chordpro(&song);
+    assert!(pro.contains("Qué [C]casual[G]idad"), "{pro}");
+}
