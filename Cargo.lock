@@ -2045,7 +2045,7 @@ dependencies = [
 
 [[package]]
 name = "mis-acordes"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mis-acordes-core",
  "serde",
@@ -2057,7 +2057,7 @@ dependencies = [
 
 [[package]]
 name = "mis-acordes-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "fs2",

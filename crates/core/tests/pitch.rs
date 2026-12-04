@@ -12,10 +12,9 @@ fn ffmpeg() -> Option<std::path::PathBuf> {
         .then_some(found)
 }
 fn which(name: &str) -> Option<std::path::PathBuf> {
-    std::env::var_os("PATH")?
-        .to_str()?
-        .split(':')
-        .map(|d| Path::new(d).join(name))
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|d| d.join(&file))
         .find(|p| p.is_file())
 }
 /// Frecuencia dominante por cruces por cero (suficiente para un tono puro).

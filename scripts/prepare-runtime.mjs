@@ -79,6 +79,20 @@ for (const tool of ["ffmpeg", "ffprobe"]) {
     if (ext === "") await fs.chmod(destination, 0o755);
   }
 }
+// Transponer el audio sin deformar la voz requiere el filtro «rubberband» de FFmpeg.
+{
+  const ffmpegPath = path.join(runtime, "ffmpeg" + ext);
+  const filters = execFileSync(ffmpegPath, ["-hide_banner", "-filters"], {
+    encoding: "utf8",
+  });
+  if (!/\brubberband\b/.test(filters))
+    throw new Error(
+      "Este FFmpeg no incluye el filtro «rubberband» (necesario para transponer el audio). " +
+        "Usa una build completa: Windows «full» de gyan.dev (winget install Gyan.FFmpeg), " +
+        "Linux «apt install ffmpeg», macOS «brew install ffmpeg». " +
+        `Después borra ${ffmpegPath} y repite la preparación.`,
+    );
+}
 const whisperExe =
   process.platform === "win32"
     ? path.join(runtime, "whisper/Release/whisper-cli.exe")

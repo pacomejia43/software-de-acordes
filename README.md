@@ -41,7 +41,7 @@ Windows cuenta con verificación nativa de la aplicación. CI incluye compilaci�
 
 ## Instalar y abrir
 
-**Instala FFmpeg antes de analizar archivos.** Se necesitan sus dos comandos, `ffmpeg` y `ffprobe`, disponibles en el `PATH` o seleccionados en **Ajustes → Herramientas y archivos**. La [página oficial de FFmpeg](https://ffmpeg.org/download.html) enlaza las distribuciones para cada sistema.
+**Instala FFmpeg antes de analizar archivos.** Se necesitan sus dos comandos, `ffmpeg` y `ffprobe`, disponibles en el `PATH` o seleccionados en **Ajustes → Herramientas y archivos**. Para transponer el audio sin deformar la voz, esa build de FFmpeg debe incluir el filtro `rubberband` (las builds «full» de Windows, `apt install ffmpeg` y `brew install ffmpeg` lo traen; la build «essentials» de gyan.dev no). La [página oficial de FFmpeg](https://ffmpeg.org/download.html) enlaza las distribuciones para cada sistema.
 
 ### Windows
 

@@ -74,7 +74,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           New-Item -ItemType Directory -Force -Path '.local/downloads' | Out-Null
-          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile '.local/downloads/ffmpeg.zip'
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.zip' -OutFile '.local/downloads/ffmpeg.zip'
           Expand-Archive '.local/downloads/ffmpeg.zip' -DestinationPath '.local/ffmpeg' -Force
           $ffmpegBin = (Get-ChildItem '.local/ffmpeg' -Filter ffmpeg.exe -Recurse | Select-Object -First 1).Directory.FullName
           $ffmpegBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
@@ -152,5 +152,7 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:RELEASE_TAG @assets --clobber
           } else {
-            gh release create $env:RELEASE_TAG @assets --verify-tag --title "Mis Acordes $env:RELEASE_TAG" --notes-file 'docs/releases/v0.1.0.md'
+            $notes = "docs/releases/$env:RELEASE_TAG.md"
+            if (-not (Test-Path $notes)) { $notes = 'docs/releases/v0.1.0.md' }
+            gh release create $env:RELEASE_TAG @assets --verify-tag --title "Mis Acordes $env:RELEASE_TAG" --notes-file $notes
           }
