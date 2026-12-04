@@ -21,7 +21,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
-import { chordColumns, sheetLines, type SheetLine } from "../lib/chordSheet";
+import { sheetLines, type SheetLine } from "../lib/chordSheet";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { activeAt, clock } from "../lib/timeline";
 import { beatAt } from "../lib/practiceTiming";
@@ -102,17 +102,13 @@ const Row = memo(function Row({
                 );
         const sung = state === "now" && t >= word.end_ms;
         const singing = state === "now" && t >= word.start_ms && !sung;
-        const columns = chordColumns(word);
-        const width = columns.width;
         return (
           <Fragment key={j}>
-            <span
-              className="tp-word"
-              style={{ minWidth: width > 0 ? `${width}ch` : undefined }}
-            >
+            <span className="tp-word">
               <span className="tp-chords">
-                {word.chords.length
-                  ? word.chords.map((c, k) => {
+                {word.chords.length ? (
+                  <span className="tp-chord-stack">
+                    {word.chords.map((c, k) => {
                       const chordState =
                         c === activeCue
                           ? "now"
@@ -121,19 +117,30 @@ const Row = memo(function Row({
                             : c.start_ms < t
                               ? "past"
                               : "future";
+                      // El texto oculto antes del acorde mide la sílaba con la
+                      // tipografía de la letra, así que cae justo encima de ella.
+                      const prefix = Array.from(word.text)
+                        .slice(0, word.offsets[k] ?? 0)
+                        .join("");
                       return (
-                        <span
-                          key={k}
-                          className="tp-chord"
-                          data-state={chordState}
-                          data-chord={c.label}
-                          style={{ marginLeft: `${columns.gaps[k]}ch` }}
-                        >
-                          {c.label}
+                        <span key={k} className="tp-chord-slot">
+                          <span className="tp-pre" aria-hidden="true">
+                            {prefix}
+                          </span>
+                          <span
+                            className="tp-chord"
+                            data-state={chordState}
+                            data-chord={c.label}
+                          >
+                            {c.label}
+                          </span>
                         </span>
                       );
-                    })
-                  : " "}
+                    })}
+                  </span>
+                ) : (
+                  " "
+                )}
               </span>
               <span
                 className="tp-text"

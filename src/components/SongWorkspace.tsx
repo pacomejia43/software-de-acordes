@@ -124,7 +124,9 @@ export function SongWorkspace({
   const [lyricDialog, setLyricDialog] = useState(false);
   const [renamingTitle, setRenamingTitle] = useState(false);
   const [selectedChord, setSelectedChord] = useState<ChordSegment | null>(null);
-  const chordHistory = useRef<ChordSegment[][]>([]);
+  const chordHistory = useRef<
+    { lyrics: LyricSegment[]; chords: ChordSegment[] }[]
+  >([]);
   const reselect = useRef<{ label: string; start_ms: number } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -314,7 +316,10 @@ export function SongWorkspace({
       notify(failure ?? "No se pudo hacer ese cambio.", true);
       return;
     }
-    chordHistory.current = [...chordHistory.current.slice(-49), chords];
+    chordHistory.current = [
+      ...chordHistory.current.slice(-49),
+      { lyrics, chords },
+    ];
     setChords(next);
     setSelectedChord(null);
     markDirty();
@@ -322,7 +327,8 @@ export function SongWorkspace({
   const undoChords = () => {
     const previous = chordHistory.current.pop();
     if (!previous) return;
-    setChords(previous);
+    setLyrics(previous.lyrics);
+    setChords(previous.chords);
     setSelectedChord(null);
     markDirty();
   };
@@ -371,7 +377,10 @@ export function SongWorkspace({
       notify("No hay espacio para el acorde en ese segundo.", true);
       return;
     }
-    chordHistory.current = [...chordHistory.current.slice(-49), chords];
+    chordHistory.current = [
+      ...chordHistory.current.slice(-49),
+      { lyrics, chords },
+    ];
     reselect.current = { label: selectedChord.label, start_ms: at };
     setChords(next);
     markDirty();
@@ -1235,7 +1244,7 @@ export function SongWorkspace({
                   </button>
                   <button
                     className="button"
-                    aria-label="Deshacer cambio de acordes"
+                    aria-label="Deshacer último cambio"
                     disabled={!chordHistory.current.length}
                     onClick={undoChords}
                   >
@@ -1455,7 +1464,10 @@ export function SongWorkspace({
               return;
             }
             setLyricDialog(false);
-            chordHistory.current = [];
+            chordHistory.current = [
+              ...chordHistory.current.slice(-49),
+              { lyrics, chords },
+            ];
             setLyrics(next.lyrics);
             setChords(next.chords);
             setSelectedChord(null);

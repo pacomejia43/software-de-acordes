@@ -104,10 +104,11 @@ export function chordColumns(word: {
   offsets: number[];
 }): { gaps: number[]; width: number } {
   let col = 0;
+  // `gaps` incluye el espacio físico entre acordes contiguos (nunca se pegan).
   const gaps = word.chords.map((chord, k) => {
     const gap = Math.max(0, (word.offsets[k] ?? 0) - col);
     col += gap + Array.from(chord.label).length + 1;
-    return gap;
+    return gap + (k > 0 ? 1 : 0);
   });
   return { gaps, width: Math.max(0, col - 1) };
 }
@@ -251,7 +252,10 @@ export function alignLyrics(
     const raw = pins.get(index);
     if (!raw) return lyric;
     const length = Array.from(lyric.text).length;
-    const mpc = (lyric.end_ms - lyric.start_ms) / Math.max(length, 1);
+    const mpc = Math.max(
+      40,
+      (lyric.end_ms - lyric.start_ms) / Math.max(length, 1),
+    );
     const points: { c: number; t: number }[] = [];
     for (const p of [...raw].sort((x, y) => x.c - y.c || x.t - y.t)) {
       const last = points.at(-1);

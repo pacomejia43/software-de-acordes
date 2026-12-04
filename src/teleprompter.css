@@ -534,3 +534,22 @@
 .prompter[data-chrome="hidden"] {
   cursor: none;
 }
+
+.tp-chord-stack {
+  display: grid;
+}
+.tp-chord-slot {
+  grid-area: 1 / 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: flex-start;
+  white-space: pre;
+}
+.tp-pre {
+  visibility: hidden;
+  height: 0;
+  font-size: calc(1em / 0.62);
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: pre;
+}
