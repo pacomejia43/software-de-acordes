@@ -1,12 +1,17 @@
 name: Desktop native builds
 
+# Para no gastar el límite gratuito de GitHub, NO se compila en cada push.
+# Solo al publicar una etiqueta v* o a mano (Actions → Run workflow).
+# Por defecto solo Windows; marca «all_platforms» para Linux y macOS (macOS cuenta 10x).
 on:
   push:
-    branches: [main]
     tags: ['v*']
-  pull_request:
   workflow_dispatch:
     inputs:
+      all_platforms:
+        description: 'Compilar también Linux y macOS (gasta más minutos)'
+        type: boolean
+        default: false
       release_tag:
         description: 'Etiqueta de una Release existente a la que adjuntar los paquetes (opcional)'
         required: false
@@ -25,19 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2025
-            platform: win32
-            arch: x64
-          - os: ubuntu-24.04
-            platform: linux
-            arch: x64
-          - os: macos-15
-            platform: darwin
-            arch: arm64
-          - os: macos-15-intel
-            platform: darwin
-            arch: x64
+        include: ${{ fromJSON(inputs.all_platforms && '[{"os":"windows-2025","platform":"win32","arch":"x64"},{"os":"ubuntu-24.04","platform":"linux","arch":"x64"},{"os":"macos-15","platform":"darwin","arch":"arm64"},{"os":"macos-15-intel","platform":"darwin","arch":"x64"}]' || '[{"os":"windows-2025","platform":"win32","arch":"x64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
