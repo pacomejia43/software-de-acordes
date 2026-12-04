@@ -25,6 +25,8 @@ import {
   Crosshair,
   Trash2,
   Upload,
+  Undo2,
+  MousePointer2,
 } from "lucide-react";
 import { api } from "../lib/ipc";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
@@ -38,7 +40,15 @@ import type {
   StemName,
 } from "../lib/types";
 import { SongEditor } from "./SongEditor";
-import { ChordSheet } from "./ChordSheet";
+import { ChordSheet, type ChordSheetEdit } from "./ChordSheet";
+import { Teleprompter } from "./Teleprompter";
+import {
+  deleteChord,
+  editableChords,
+  insertChord,
+  moveChord,
+  replaceChord,
+} from "../lib/chordEdit";
 import { SongChordDiagrams } from "./SongChordDiagrams";
 import { DeleteSongDialog } from "./DeleteSongDialog";
 import { useChordPreview } from "./useChordPreview";
@@ -86,6 +96,30 @@ export function SongWorkspace({
     song.edits.chords ?? song.chords,
   );
   const [editing, setEditing] = useState(false);
+  type View = "prompter" | "sheet" | "chords";
+  const [view, setViewState] = useState<View>(() => {
+    try {
+      const saved = localStorage.getItem("mis-acordes.view");
+      return saved === "sheet" || saved === "chords" ? saved : "prompter";
+    } catch {
+      return "prompter";
+    }
+  });
+  const setView = (next: View) => {
+    setViewState(next);
+    setEditing(false);
+    setSelectedChord(null);
+    try {
+      localStorage.setItem(
+        "mis-acordes.view",
+        next === "chords" ? "sheet" : next,
+      );
+    } catch {
+      /* the preference is optional */
+    }
+  };
+  const [selectedChord, setSelectedChord] = useState<ChordSegment | null>(null);
+  const chordHistory = useRef<ChordSegment[][]>([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [withLyrics, setWithLyrics] = useState(true);
@@ -202,6 +236,8 @@ export function SongWorkspace({
   useEffect(() => {
     setLyrics(song.edits.lyrics ?? song.lyrics);
     setChords(song.edits.chords ?? song.chords);
+    chordHistory.current = [];
+    setSelectedChord(null);
     setDirty(false);
   }, [song.id, song.revision]); // A revision changes only after a durable save.
   useEffect(() => {
@@ -231,6 +267,62 @@ export function SongWorkspace({
   const markDirty = () => {
     setDirty(true);
   };
+  // Direct chord editing works on the reading view of the stored chords.
+  const editBase = useMemo(() => editableChords(chords), [chords]);
+  const commitChords = (next: ChordSegment[] | null, failure?: string) => {
+    if (!next) {
+      notify(failure ?? "No se pudo hacer ese cambio.", true);
+      return;
+    }
+    chordHistory.current = [...chordHistory.current.slice(-49), chords];
+    setChords(next);
+    setSelectedChord(null);
+    markDirty();
+  };
+  const undoChords = () => {
+    const previous = chordHistory.current.pop();
+    if (!previous) return;
+    setChords(previous);
+    setSelectedChord(null);
+    markDirty();
+  };
+  const sheetEdit: ChordSheetEdit = {
+    selected: selectedChord,
+    onSelect: setSelectedChord,
+    onReplace: (cue, label) => {
+      const index = editBase.indexOf(cue);
+      if (index >= 0) commitChords(replaceChord(editBase, index, label));
+    },
+    onDelete: (cue) => {
+      const index = editBase.indexOf(cue);
+      if (index >= 0) commitChords(deleteChord(editBase, index));
+    },
+    onMove: (cue, target) => {
+      const index = editBase.indexOf(cue);
+      if (index < 0) return;
+      commitChords(
+        moveChord(
+          editBase,
+          index,
+          target.start_ms,
+          { lyric_index: target.lyric_index, char_index: target.char_index },
+          song.duration_ms,
+        ),
+        "No hay espacio para el acorde en esa palabra.",
+      );
+    },
+    onAdd: (target, label) =>
+      commitChords(
+        insertChord(
+          editBase,
+          target.start_ms,
+          label,
+          { lyric_index: target.lyric_index, char_index: target.char_index },
+          song.duration_ms,
+        ),
+        "No hay espacio para añadir un acorde en esa palabra.",
+      ),
+  };
   const viewChords = useMemo(() => {
     const shift = practice.settings.transpose - practice.settings.capo;
     if (!shift && !practice.settings.prefer_flats) return chords;
@@ -259,6 +351,9 @@ export function SongWorkspace({
     [displayChords, representatives],
   );
   const activeChord = activeAt(displayChords, time);
+  const nextChord = sequenceChords.find(
+    (c) => c.start_ms > time && c.label !== "N",
+  );
   const activeCue = activeChord && representatives.get(activeChord);
   const waveform = Array.isArray(song.analysis.waveform)
     ? (song.analysis.waveform as number[])
@@ -596,19 +691,23 @@ export function SongWorkspace({
           <section className="player-card">
             <button
               className="current-chord"
-              aria-label="Ver diagrama del acorde actual"
-              data-chord={
-                activeChord?.label !== "N" ? activeChord?.label : undefined
-              }
-              disabled={!activeChord || activeChord.label === "N"}
-              onClick={() => onOpenChords(activeChord?.label)}
+              aria-label="Ver diagrama del siguiente acorde"
+              data-chord={nextChord?.label}
+              disabled={!nextChord}
+              onClick={() => nextChord && onOpenChords(nextChord.label)}
             >
-              <span>Acorde</span>
-              <strong data-testid="current-chord">
-                {activeChord?.label && activeChord.label !== "N"
-                  ? activeChord.label
-                  : "—"}
+              <span>Siguiente</span>
+              <strong data-testid="next-chord">
+                {nextChord?.label ?? "—"}
               </strong>
+              <small>
+                Ahora:{" "}
+                <b data-testid="current-chord">
+                  {activeChord?.label && activeChord.label !== "N"
+                    ? activeChord.label
+                    : "—"}
+                </b>
+              </small>
             </button>
             <div className="player-body">
               <div className="transport">
@@ -855,11 +954,27 @@ export function SongWorkspace({
           <div className="results-toolbar">
             <div className="results-tabs">
               <button
-                className={!editing ? "selected" : ""}
+                className={!editing && view === "prompter" ? "selected" : ""}
+                aria-label="Teleprompter"
+                onClick={() => setView("prompter")}
+              >
+                Teleprompter
+              </button>
+              <button
+                className={!editing && view === "sheet" ? "selected" : ""}
                 aria-label="Acompañamiento"
-                onClick={() => setEditing(false)}
+                onClick={() => setView("sheet")}
               >
                 Letra y acordes
+              </button>
+              <button
+                className={!editing && view === "chords" ? "selected" : ""}
+                aria-label="Editar acordes"
+                disabled={busy}
+                onClick={() => setView("chords")}
+              >
+                <MousePointer2 size={17} /> Editar acordes
+                {dirty && !editing ? " *" : ""}
               </button>
               <button
                 className={editing ? "selected" : ""}
@@ -867,7 +982,8 @@ export function SongWorkspace({
                 disabled={busy}
                 onClick={() => setEditing(true)}
               >
-                <Pencil size={18} /> Editar{dirty ? " *" : ""}
+                <Pencil size={18} /> Editar texto y tiempos
+                {dirty && editing ? " *" : ""}
               </button>
             </div>
             <div className="result-actions">
@@ -886,29 +1002,43 @@ export function SongWorkspace({
                   Guardar
                 </button>
               )}
-              {!editing && (
+              {!editing && view === "chords" && (
+                <button
+                  className="button"
+                  aria-label="Deshacer cambio de acordes"
+                  disabled={!chordHistory.current.length}
+                  onClick={undoChords}
+                >
+                  <Undo2 size={17} /> Deshacer
+                </button>
+              )}
+              {!editing && view !== "prompter" && (
                 <>
-                  <button
-                    className="button follow-toggle"
-                    aria-label="Seguir acorde actual"
-                    aria-pressed={following}
-                    disabled={!displayChords.some((c) => c.label !== "N")}
-                    title={
-                      following
-                        ? "Desactivar seguimiento automático"
-                        : "Volver al acorde actual y seguirlo"
-                    }
-                    onClick={() => setFollowing(!following)}
-                  >
-                    <Crosshair size={17} /> Seguir
-                  </button>
-                  <button
-                    className="button sequence-toggle"
-                    aria-pressed={showSequence}
-                    onClick={() => setShowSequence(!showSequence)}
-                  >
-                    Secuencia
-                  </button>
+                  {view === "sheet" && (
+                    <button
+                      className="button follow-toggle"
+                      aria-label="Seguir acorde actual"
+                      aria-pressed={following}
+                      disabled={!displayChords.some((c) => c.label !== "N")}
+                      title={
+                        following
+                          ? "Desactivar seguimiento automático"
+                          : "Volver al acorde actual y seguirlo"
+                      }
+                      onClick={() => setFollowing(!following)}
+                    >
+                      <Crosshair size={17} /> Seguir
+                    </button>
+                  )}
+                  {view === "sheet" && (
+                    <button
+                      className="button sequence-toggle"
+                      aria-pressed={showSequence}
+                      onClick={() => setShowSequence(!showSequence)}
+                    >
+                      Secuencia
+                    </button>
+                  )}
                   <div className="text-zoom">
                     <button
                       className="icon-button"
@@ -953,6 +1083,67 @@ export function SongWorkspace({
                 markDirty();
               }}
             />
+          ) : view === "prompter" ? (
+            <div className="results-grid">
+              <section
+                className="lyrics-card prompter-card"
+                aria-label="Teleprompter"
+              >
+                <Teleprompter
+                  lyrics={lyrics}
+                  chords={viewChords}
+                  practice={practice.settings}
+                  duration={song.duration_ms}
+                  audio={audio}
+                  time={time}
+                  playing={playing}
+                  canPlay={!!audioSource}
+                  textSize={textSize}
+                  onTextSize={setTextSize}
+                  onSeek={seek}
+                  onTogglePlay={() => void togglePlay()}
+                  onOpenChord={onOpenChords}
+                />
+              </section>
+            </div>
+          ) : view === "chords" ? (
+            <div className="results-grid">
+              <section
+                className="lyrics-card chord-edit-card"
+                aria-label="Edición directa de acordes"
+                onKeyDown={(e) => {
+                  if (
+                    (e.ctrlKey || e.metaKey) &&
+                    e.key.toLowerCase() === "z" &&
+                    !(e.target instanceof HTMLInputElement)
+                  ) {
+                    e.preventDefault();
+                    undoChords();
+                  }
+                }}
+              >
+                <p className="edit-hint">
+                  <strong>Arrastra</strong> un acorde a otra palabra ·{" "}
+                  <strong>doble clic</strong> en un acorde para cambiarlo, o en
+                  una palabra para añadir uno · selecciona y pulsa{" "}
+                  <kbd>Supr</kbd> para quitarlo · <kbd>Ctrl</kbd>+<kbd>Z</kbd>{" "}
+                  deshace.
+                  {(practice.settings.transpose !== 0 ||
+                    practice.settings.capo !== 0) &&
+                    " Se muestran en el tono original."}
+                </p>
+                <ChordSheet
+                  key={song.id}
+                  lyrics={lyrics}
+                  chords={editBase}
+                  time={time}
+                  onSeek={seek}
+                  textSize={textSize}
+                  follow={false}
+                  edit={sheetEdit}
+                />
+              </section>
+            </div>
           ) : (
             <div
               className={`results-grid ${showSequence ? "with-sequence" : ""}`}

@@ -300,3 +300,75 @@
     width: 100%;
   }
 }
+
+/* Direct chord editing on the sheet */
+.sheet-chords button.editable {
+  cursor: grab;
+  border-radius: 4px;
+  outline: 1px dashed transparent;
+}
+.sheet-chords button.editable:hover {
+  outline-color: #8fa8d4;
+  background: #eef3fc;
+}
+.sheet-chords button.editable:active {
+  cursor: grabbing;
+}
+.sheet-chords button.selected,
+.sheet-instrumental button.selected {
+  outline: 2px solid #245bb5;
+  background: #dde8fb;
+}
+.chord-word.drop-over {
+  background: #fff4cc;
+  box-shadow: 0 0 0 2px #e6b800 inset;
+  border-radius: 4px;
+}
+.chord-input {
+  font: inherit;
+  font-weight: 600;
+  color: #245bb5;
+  border: 2px solid #245bb5;
+  border-radius: 4px;
+  padding: 0 3px;
+  min-width: 3ch;
+  max-width: 14ch;
+  background: #fff;
+}
+.edit-hint {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #4a5a72;
+  background: #f1f5fb;
+  border-bottom: 1px solid #dbe3f0;
+  flex-shrink: 0;
+}
+.edit-hint kbd {
+  font: inherit;
+  font-size: 12px;
+  padding: 1px 5px;
+  border: 1px solid #b9c6dc;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+}
+.chord-edit-card .chord-sheet {
+  flex: 1;
+  min-height: 0;
+}
+.prompter-card {
+  border: 0;
+  border-radius: 8px;
+  background: #0b1020;
+  min-height: 460px;
+}
+.current-chord > small {
+  font-size: 12px;
+  color: #667085;
+}
+.current-chord > small b {
+  font-weight: 600;
+  color: #303d50;
+}
