@@ -77,7 +77,7 @@ La transcripción en Mac Intel usa hasta dos hilos de CPU para evitar un bloqueo
 
 Para importar un enlace de YouTube instala también [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) y [Deno](https://docs.deno.com/runtime/getting_started/installation/), y hazlos accesibles en el `PATH` o selecciona sus ejecutables en Ajustes. Activa las descargas en la aplicación y pega la URL de un video individual. Se conserva su título junto al audio.
 
-El modo sin conexión está activo inicialmente. Solo la descarga solicitada de YouTube necesita red durante el uso; la transcripción y los acordes se procesan localmente y nunca suben el audio. La aplicación no descarga herramientas ni modelos automáticamente. Para preparar un equipo sin internet, transfiere antes las dependencias y el paquete completo.
+No hay interruptor de conexión: solo la descarga de YouTube y la publicación al visor usan red (si no hay internet, simplemente fallan con un aviso); el análisis siempre transcribe la letra si existe y detecta acordes; la transcripción y los acordes se procesan localmente y nunca suben el audio. La aplicación no descarga herramientas ni modelos automáticamente. Para preparar un equipo sin internet, transfiere antes las dependencias y el paquete completo.
 
 En **Ajustes** puedes elegir los ejecutables locales e importar modelos desde disco. Los modelos de letra deben ser GGML de whisper.cpp (`.bin`); no se admiten `.pt` ni GGUF. El modelo small ya viene incluido en las descargas públicas.
 

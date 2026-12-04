@@ -107,22 +107,6 @@ export function SettingsDialog({
             <label className="check-label">
               <input
                 type="checkbox"
-                checked={draft.offline}
-                onChange={(e) =>
-                  setDraft({ ...draft, offline: e.target.checked })
-                }
-              />{" "}
-              Sin conexión
-            </label>
-            <p className="setting-note">
-              Deshabilita las descargas de YouTube y la publicación al visor de
-              la banda. El análisis siempre es local.
-            </p>
-          </section>
-          <section className="setting-section">
-            <label className="check-label">
-              <input
-                type="checkbox"
                 checked={draft.separate_sources}
                 onChange={(e) =>
                   setDraft({ ...draft, separate_sources: e.target.checked })
@@ -169,7 +153,7 @@ export function SettingsDialog({
             <h3>Visor de la banda</h3>
             <p className="setting-note">
               Publicar envía solo letra, acordes y tiempos; nunca el audio.
-              Requiere desactivar «Sin conexión».
+              Necesita internet.
             </p>
             <label className="field-label">
               Dirección del visor

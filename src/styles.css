@@ -99,18 +99,6 @@ button svg {
 .toolbar-spacer {
   flex: 1;
 }
-.offline-toggle {
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px;
-  color: #546171;
-  white-space: nowrap;
-}
-.offline-toggle:hover {
-  background: var(--hover);
-}
 .button {
   display: inline-flex;
   align-items: center;

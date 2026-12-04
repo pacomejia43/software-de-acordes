@@ -63,7 +63,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            offline: true,
+            offline: false,
             language: "es".into(),
             model_path: String::new(),
             ffmpeg_path: String::new(),

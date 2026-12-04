@@ -291,10 +291,6 @@ impl Service {
                     song.source.starts_with("https://"),
                     "No se encuentra la copia local de esta canción. Vuelve a importar el archivo."
                 );
-                anyhow::ensure!(
-                    !settings.offline,
-                    "El modo sin conexión está activo. Desactívalo para descargar de YouTube."
-                );
                 emit("downloading", 0.04, "Descargando el audio de YouTube");
                 let downloaded = media::download(
                     Path::new(&settings.ytdlp_path),
@@ -302,7 +298,14 @@ impl Service {
                     &song.source,
                     work.path(),
                     &job.cancel,
-                )?;
+                )
+                .map_err(|e| {
+                    if job.cancel.load(std::sync::atomic::Ordering::SeqCst) {
+                        e
+                    } else {
+                        e.context("No se pudo descargar de YouTube. Revisa tu conexión a internet; el resto de la app funciona sin red.")
+                    }
+                })?;
                 let staged_metadata = work.path().join("youtube.json");
                 std::fs::write(&staged_metadata, serde_json::to_vec(&downloaded.metadata)?)?;
                 std::fs::rename(staged_metadata, dir.join("youtube.json"))?;
@@ -589,19 +592,11 @@ impl Service {
     /// Sends the reading data (never the audio) to the band viewer.
     pub fn publish_song(&self, id: &str) -> Result<String> {
         let settings = self.store.settings()?;
-        anyhow::ensure!(
-            !settings.offline,
-            "Desactiva el modo sin conexión en Ajustes para publicar."
-        );
         let song = self.store.load_song(id)?;
         crate::publish::publish(&settings, &song)
     }
 
     pub fn import_youtube(&self, url: &str) -> Result<SongDocument> {
-        anyhow::ensure!(
-            !self.store.settings()?.offline,
-            "Desactiva el modo sin conexión para importar de YouTube."
-        );
         let url = media::validate_youtube_url(url)?;
         self.store.create_song(
             &format!("YouTube · {}", url.split("v=").last().unwrap_or("video")),

@@ -65,7 +65,7 @@ interface Props {
   song: SongDocument;
   job: Progress | null;
   modelReady: boolean;
-  onAnalyze: (lyrics: boolean) => Promise<void>;
+  onAnalyze: () => Promise<void>;
   onSaved: (song: SongDocument) => void;
   onDirty: (dirty: boolean) => void;
   notify: (message: string, error?: boolean) => void;
@@ -122,7 +122,6 @@ export function SongWorkspace({
   const chordHistory = useRef<ChordSegment[][]>([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [withLyrics, setWithLyrics] = useState(true);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [audioSource, setAudioSource] = useState<string | null>(null);
@@ -543,23 +542,13 @@ export function SongWorkspace({
         </button>
         <h1 title={song.title}>{song.title}</h1>
         <div className="song-heading-actions">
-          <label className="check-label">
-            <input
-              type="checkbox"
-              aria-label="También transcribir la letra"
-              checked={withLyrics}
-              disabled={busy}
-              onChange={(e) => setWithLyrics(e.target.checked)}
-            />{" "}
-            Letra
-          </label>
           <button
             className="button"
             aria-label={ready ? "Volver a analizar" : "Analizar canción"}
             disabled={!!job || dirty}
             onClick={() => {
               void (async () => {
-                await onAnalyze(withLyrics);
+                await onAnalyze();
               })().catch((e) => notify(String(e), true));
             }}
           >
@@ -659,12 +648,9 @@ export function SongWorkspace({
                 </div>
               </>
             ) : (
-              <p>
-                Pulsa Analizar para obtener los acordes
-                {withLyrics ? " y la letra" : ""}.
-              </p>
+              <p>Pulsa Analizar para obtener los acordes y la letra.</p>
             )}
-            {!busy && withLyrics && !modelReady && (
+            {!busy && !modelReady && (
               <button
                 className="text-button model-reminder"
                 onClick={onSettings}

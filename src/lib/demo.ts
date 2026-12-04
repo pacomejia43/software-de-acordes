@@ -105,7 +105,7 @@ function silentWav(ms: number): string {
 }
 
 const settings: Settings = {
-  offline: true,
+  offline: false,
   language: "es",
   model_path: "",
   ffmpeg_path: "",

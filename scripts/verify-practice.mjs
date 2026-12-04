@@ -826,7 +826,6 @@ try {
 
   await openPanel("Tono");
   await combo("Transposición").selectOption("3");
-  await checkbox("También transcribir la letra").uncheck();
   const reanalysis = await startUiJob(
     () => button("Volver a analizar").click(),
     id,

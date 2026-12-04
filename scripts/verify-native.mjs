@@ -98,7 +98,6 @@ try {
   };
   let bootstrap = await invoke("get_bootstrap");
   assert.equal(bootstrap.songs.length, 0);
-  assert.equal(bootstrap.settings.offline, true);
   assert.equal(bootstrap.diagnostics.model.available, true);
   assert(bootstrap.diagnostics.tools.every((t) => t.available));
   check(
@@ -133,9 +132,6 @@ try {
   await page
     .getByRole("heading", { name: "Progresión de prueba", exact: true })
     .waitFor();
-  await page
-    .getByRole("checkbox", { name: "También transcribir la letra" })
-    .uncheck();
   await page
     .getByRole("button", { name: "Analizar canción", exact: true })
     .click();
@@ -1056,9 +1052,6 @@ try {
       .filter({ hasText: recording.title })
       .click();
     await page
-      .getByRole("checkbox", { name: "También transcribir la letra" })
-      .uncheck();
-    await page
       .getByRole("button", { name: "Analizar canción", exact: true })
       .click();
     await page
@@ -1117,9 +1110,6 @@ try {
     await page.waitForLoadState("networkidle");
     await page.locator(".song-item").filter({ hasText: video.title }).click();
     await page
-      .getByRole("checkbox", { name: "También transcribir la letra" })
-      .uncheck();
-    await page
       .getByRole("button", { name: "Analizar canción", exact: true })
       .click();
     await page
@@ -1166,9 +1156,6 @@ try {
       .click();
   };
   await selectRemovable();
-  await page
-    .getByRole("checkbox", { name: "También transcribir la letra" })
-    .uncheck();
   await page
     .getByRole("button", { name: "Analizar canción", exact: true })
     .click();

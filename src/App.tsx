@@ -11,7 +11,6 @@ import {
   Search,
   Settings2,
   UploadCloud,
-  WifiOff,
   X,
 } from "lucide-react";
 import { api, isTauri } from "./lib/ipc";
@@ -257,9 +256,9 @@ export default function App() {
       dispose?.();
     };
   }, [importPath]);
-  const startAnalysis = async (song: SongDocument, withLyrics: boolean) => {
+  const startAnalysis = async (song: SongDocument) => {
     try {
-      const queued = await api.analyze(song.id, withLyrics);
+      const queued = await api.analyze(song.id, true);
       if (!completed.current.has(queued.job_id)) setJob(queued);
     } catch (e) {
       notify(String(e), true);
@@ -276,20 +275,11 @@ export default function App() {
       await refresh();
       dirty.current = false;
       setSelected(song.id);
-      await startAnalysis(song, true);
+      await startAnalysis(song);
     } catch (e) {
       notify(String(e), true);
     } finally {
       setBusy(false);
-    }
-  };
-  const toggleOffline = async () => {
-    if (!data) return;
-    try {
-      await api.settings({ ...data.settings, offline: !data.settings.offline });
-      await refresh();
-    } catch (e) {
-      notify(String(e), true);
     }
   };
   const song = data?.songs.find((s) => s.id === selected);
@@ -328,15 +318,6 @@ export default function App() {
         <div className="toolbar-spacer" />
         <button className="button" onClick={() => setChordBank({})}>
           <Guitar size={19} /> Acordes
-        </button>
-        <button
-          className="offline-toggle"
-          aria-pressed={data?.settings.offline ?? true}
-          onClick={() => void toggleOffline()}
-          title="Permitir o desactivar descargas de YouTube"
-        >
-          <WifiOff size={17} />
-          {data?.settings.offline ? "Sin conexión" : "YouTube activado"}
         </button>
         <button
           className="button"
@@ -448,7 +429,7 @@ export default function App() {
             song={song}
             job={job}
             modelReady={data?.diagnostics.model.available ?? false}
-            onAnalyze={(withLyrics) => startAnalysis(song, withLyrics)}
+            onAnalyze={() => startAnalysis(song)}
             onSaved={(saved) =>
               setData((current) =>
                 current
@@ -583,23 +564,9 @@ export default function App() {
               onChange={(e) => setYoutubeUrl(e.target.value)}
               placeholder="https://www.youtube.com/watch?v=…"
               onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  data &&
-                  !data.settings.offline &&
-                  !busy
-                )
-                  void importYoutube();
+                if (e.key === "Enter" && data && !busy) void importYoutube();
               }}
             />
-            {data?.settings.offline && (
-              <div className="notice">
-                <p>Desactiva «Sin conexión» para descargar.</p>
-                <button className="button" onClick={() => void toggleOffline()}>
-                  Permitir descargas
-                </button>
-              </div>
-            )}
             <div className="dialog-footer">
               <button
                 className="button"
@@ -610,13 +577,7 @@ export default function App() {
               </button>
               <button
                 className="button primary"
-                disabled={
-                  !youtubeUrl.trim() ||
-                  busy ||
-                  !data ||
-                  data.settings.offline ||
-                  !!job
-                }
+                disabled={!youtubeUrl.trim() || busy || !data || !!job}
                 onClick={() => void importYoutube()}
               >
                 {busy && <LoaderCircle size={18} className="spin" />} Descargar

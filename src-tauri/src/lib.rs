@@ -227,13 +227,6 @@ fn get_revision(id: String, revision: u64, service: State<'_, AppService>) -> Re
 }
 #[tauri::command]
 fn save_settings(settings: Settings, service: State<'_, AppService>) -> Reply<Settings> {
-    if settings.offline {
-        if let Some(job) = service.current_job().map_err(error)? {
-            if job.stage == "downloading" {
-                service.cancel(&job.job_id).map_err(error)?;
-            }
-        }
-    }
     service.store.save_settings(&settings).map_err(error)?;
     Ok(settings)
 }
