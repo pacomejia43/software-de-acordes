@@ -497,3 +497,40 @@
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* Pantalla completa: solo la letra con sus acordes y el siguiente acorde en grande, arriba a la derecha. */
+.prompter.expanded .tp-section,
+.prompter.expanded .tp-beats,
+.prompter.expanded .tp-now,
+.prompter.expanded .tp-row.kind-section {
+  display: none;
+}
+.prompter.expanded .tp-hud {
+  justify-content: flex-end;
+  padding: 28px 44px 0;
+}
+.prompter.expanded .tp-next {
+  min-width: 230px;
+  padding: 10px 30px 16px;
+  cursor: default;
+}
+.prompter.expanded .tp-next strong {
+  font-size: 112px;
+  line-height: 1;
+}
+.prompter.expanded .tp-next span {
+  font-size: 15px;
+}
+.prompter.expanded .tp-countdown {
+  height: 8px;
+}
+.prompter.expanded .tp-controls {
+  transition: opacity 0.4s ease;
+}
+.prompter[data-chrome="hidden"] .tp-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+.prompter[data-chrome="hidden"] {
+  cursor: none;
+}

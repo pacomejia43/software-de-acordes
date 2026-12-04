@@ -25,6 +25,7 @@ import { sheetLines, type SheetLine } from "../lib/chordSheet";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { activeAt, clock } from "../lib/timeline";
 import { beatAt } from "../lib/practiceTiming";
+import { setScreenFullscreen } from "../lib/screen";
 import type { PracticeSettings, SongNote } from "../lib/types";
 
 /** Smooth clock for karaoke: follows the audio element on every frame. */
@@ -364,6 +365,20 @@ export function Teleprompter({
     return () => cancelAnimationFrame(id);
   }, []);
 
+  const enter = () => {
+    setExpanded(true);
+    void setScreenFullscreen(true, root.current);
+  };
+  const leave = () => {
+    setExpanded(false);
+    void setScreenFullscreen(false);
+  };
+  const toggleExpanded = () => (expanded ? leave() : enter());
+  // Al dar play, el teleprompter ocupa toda la pantalla.
+  useEffect(() => {
+    if (playing) enter();
+  }, [playing]);
+  // Si el navegador sale de pantalla completa por su cuenta (Esc), se sale también de la vista ampliada.
   useEffect(() => {
     const sync = () => {
       if (!document.fullscreenElement) setExpanded(false);
@@ -371,15 +386,43 @@ export function Teleprompter({
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
-  const toggleExpanded = () => {
-    if (expanded) {
-      setExpanded(false);
-      if (document.fullscreenElement) void document.exitFullscreen();
-    } else {
-      setExpanded(true);
-      void root.current?.requestFullscreen?.().catch(() => undefined);
-    }
+  useEffect(
+    () => () => {
+      void setScreenFullscreen(false);
+    },
+    [],
+  );
+  // Controles ocultos mientras suena; aparecen al mover el ratón o al pausar.
+  const [awake, setAwake] = useState(true);
+  const sleepTimer = useRef<number | undefined>(undefined);
+  const wake = () => {
+    setAwake(true);
+    window.clearTimeout(sleepTimer.current);
+    sleepTimer.current = window.setTimeout(() => setAwake(false), 2500);
   };
+  const latest = useRef({ t, canPlay, onTogglePlay, onSeek });
+  latest.current = { t, canPlay, onTogglePlay, onSeek };
+  useEffect(() => {
+    if (!expanded) return;
+    wake();
+    const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      const now = latest.current;
+      wake();
+      if (e.key === "Escape") leave();
+      else if (e.key === " " && now.canPlay) {
+        e.preventDefault();
+        now.onTogglePlay();
+      } else if (e.key === "ArrowLeft") now.onSeek(now.t - 5000);
+      else if (e.key === "ArrowRight") now.onSeek(now.t + 5000);
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", key);
+      window.clearTimeout(sleepTimer.current);
+    };
+  }, [expanded]);
+  const chromeHidden = expanded && playing && !awake && !noteDraft;
 
   const untilNext = nextCue ? nextCue.start_ms - t : null;
   const span =
@@ -397,6 +440,8 @@ export function Teleprompter({
     <div
       ref={root}
       className={`prompter ${expanded ? "expanded" : ""}`}
+      data-chrome={chromeHidden ? "hidden" : "shown"}
+      onPointerMove={() => expanded && wake()}
       data-testid="teleprompter"
       tabIndex={0}
       role="region"
@@ -405,7 +450,7 @@ export function Teleprompter({
         { "--tp-size": `${Math.round(textSize * 1.9)}px` } as CSSProperties
       }
       onKeyDown={(e) => {
-        if (e.target instanceof HTMLInputElement) return;
+        if (expanded || e.target instanceof HTMLInputElement) return;
         if (e.key === " " && canPlay) {
           e.preventDefault();
           onTogglePlay();
@@ -445,7 +490,7 @@ export function Teleprompter({
             data-urgent={
               untilNext !== null && untilNext < 1200 ? "true" : undefined
             }
-            onClick={() => nextCue && onOpenChord?.(nextCue.label)}
+            onClick={() => !expanded && nextCue && onOpenChord?.(nextCue.label)}
             aria-label={
               nextCue ? `Siguiente acorde ${nextCue.label}` : "Sin más acordes"
             }
