@@ -131,6 +131,33 @@ describe("edición directa de acordes", () => {
     expect(moved.lyric_anchor).toEqual({ lyric_index: 0, char_index: 2 });
     valid(next);
   });
+  it("retimeChord coloca el acorde exactamente donde se pide y solo mueve ese", () => {
+    const chords = [
+      ...base(),
+      seg(8000, 9000, "N", { evidence_kind: "ambiguous" }),
+      seg(9000, 10000, "F"),
+    ];
+    const view = editableChords(chords);
+    const index = view.findIndex((c) => c.label === "G");
+    const next = retimeChord(view, index, 3333, 10000)!;
+    const moved = next.find((c) => c.label === "G")!;
+    expect(moved.start_ms).toBe(3333);
+    expect(next.map((c) => c.label)).toEqual(view.map((c) => c.label));
+    valid(next);
+  });
+  it("retimeChord no desplaza otras repeticiones del mismo acorde", () => {
+    const chords = [
+      seg(0, 2000, "C"),
+      seg(2000, 4000, "G"),
+      seg(4000, 6000, "C"),
+    ];
+    const next = retimeChord(chords, 0, 500, 10000);
+    expect(next).not.toBeNull();
+    expect(next!.filter((c) => c.label === "C")).toHaveLength(2);
+  });
+  it("retimeChord rechaza el segundo de otro acorde en vez de moverlo a otro lado", () => {
+    expect(retimeChord(base(), 3, 2000, 10000)).toBeNull();
+  });
   it("no modifica la lista original", () => {
     const chords = base();
     const copy = JSON.stringify(chords);

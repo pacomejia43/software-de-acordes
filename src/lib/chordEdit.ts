@@ -142,7 +142,12 @@ export function rebindChord(
   return chords.map((c) => (c === cue ? { ...c, lyric_anchor: anchor } : c));
 }
 
-/** Cambia el instante exacto del acorde (segundos escritos o posición de la onda). */
+/**
+ * Cambia el instante exacto en que empieza un acorde. Solo se mueve ese acorde:
+ * el anterior se alarga para cubrir el hueco y el que suena en el nuevo instante
+ * se parte. Si el instante coincide con el inicio de otro acorde no hay lugar
+ * (devuelve null) en vez de colocarlo en otro sitio.
+ */
 export function retimeChord(
   chords: ChordSegment[],
   index: number,
@@ -152,13 +157,34 @@ export function retimeChord(
   const chord = chords[index];
   if (!chord) return null;
   const cue = chordRepresentatives(chords).get(chord) ?? chord;
-  if (Math.round(atMs) === cue.start_ms) return chords;
-  const cueIndex = chords.indexOf(cue);
-  return insertChord(
-    deleteChord(chords, cueIndex),
-    atMs,
-    cue.label,
-    cue.lyric_anchor ?? null,
+  const at = Math.round(atMs);
+  if (at === cue.start_ms) return chords;
+  if (!(at >= 0) || at >= durationMs) return null;
+  const i = chords.indexOf(cue);
+  const rest = chords.filter((_, k) => k !== i);
+  const previous = chords[i - 1];
+  if (previous && previous.end_ms === cue.start_ms)
+    rest[i - 1] = { ...previous, end_ms: cue.end_ms };
+  const host = rest.findIndex((c) => c.start_ms <= at && at < c.end_ms);
+  if (host >= 0) {
+    const c = rest[host];
+    if (c.start_ms === at) return null;
+    return [
+      ...rest.slice(0, host),
+      { ...c, end_ms: at },
+      { ...cue, start_ms: at, end_ms: c.end_ms },
+      ...rest.slice(host + 1),
+    ];
+  }
+  const next = rest.find((c) => c.start_ms > at);
+  const end = Math.min(
+    next?.start_ms ?? durationMs,
+    at + Math.max(cue.end_ms - cue.start_ms, DEFAULT_NEW_MS),
     durationMs,
   );
+  if (end - at < MIN_NEW_MS) return null;
+  const position = rest.findIndex((c) => c.start_ms > at);
+  const before = position < 0 ? rest : rest.slice(0, position);
+  const after = position < 0 ? [] : rest.slice(position);
+  return [...before, { ...cue, start_ms: at, end_ms: end }, ...after];
 }

@@ -33,6 +33,7 @@ import { api } from "../lib/ipc";
 import { clampShift, formatTone } from "../lib/tone";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
 import { alignLyrics } from "../lib/chordSheet";
+import { formatTime, parseTime } from "../lib/timeText";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import type {
   ChordSegment,
@@ -436,6 +437,9 @@ export function SongWorkspace({
     ? (song.analysis.waveform as number[])
     : [];
   const validation = validateEdits(song.duration_ms, lyrics, chords);
+  // Posición real del audio (no la del último cuadro pintado).
+  const playerMs = () =>
+    audio.current ? audio.current.currentTime * 1000 : time;
   const seek = (ms: number) => {
     setAuditionLoop(null);
     if (audio.current && audioSource) {
@@ -962,7 +966,7 @@ export function SongWorkspace({
                   <div
                     className="chord-marker"
                     data-testid="chord-marker"
-                    data-label={`${selectedChord.label} · ${(selectedChord.start_ms / 1000).toFixed(1)} s`}
+                    data-label={`${selectedChord.label} · ${formatTime(selectedChord.start_ms)}`}
                     style={{
                       left: `${(selectedChord.start_ms / song.duration_ms) * 100}%`,
                     }}
@@ -1345,60 +1349,36 @@ export function SongWorkspace({
                   >
                     <strong>{selectedChord.label}</strong>
                     <label>
-                      suena en el segundo{" "}
+                      suena en{" "}
                       <input
                         key={selectedChord.start_ms}
                         className="text-input time-input"
-                        aria-label="Segundo del acorde seleccionado"
-                        type="number"
-                        min={0}
-                        step={0.1}
-                        defaultValue={(selectedChord.start_ms / 1000).toFixed(
-                          1,
-                        )}
-                        onKeyDown={(e) => e.stopPropagation()}
+                        aria-label="Tiempo del acorde seleccionado"
+                        inputMode="decimal"
+                        placeholder="0:00.0"
+                        defaultValue={formatTime(selectedChord.start_ms)}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
                         onBlur={(e) => {
-                          const value = Math.round(
-                            Number(e.target.value) * 1000,
-                          );
-                          if (
-                            e.target.value !== "" &&
-                            Number.isFinite(value) &&
-                            value !== selectedChord.start_ms
-                          )
+                          const value = parseTime(e.target.value);
+                          if (value === null) {
+                            notify(
+                              "Escribe el tiempo como 1:44 o 1:44.9.",
+                              true,
+                            );
+                            e.target.value = formatTime(selectedChord.start_ms);
+                          } else if (value !== selectedChord.start_ms)
                             retimeSelected(value);
                         }}
                       />
                     </label>
                     <button
                       className="button small"
-                      aria-label="Adelantar 0,1 segundos"
-                      onClick={() =>
-                        retimeSelected(selectedChord.start_ms - 100)
-                      }
+                      onClick={() => retimeSelected(playerMs())}
                     >
-                      −0,1 s
-                    </button>
-                    <button
-                      className="button small"
-                      aria-label="Retrasar 0,1 segundos"
-                      onClick={() =>
-                        retimeSelected(selectedChord.start_ms + 100)
-                      }
-                    >
-                      +0,1 s
-                    </button>
-                    <button
-                      className="button small"
-                      onClick={() => retimeSelected(time)}
-                    >
-                      Usar posición del reproductor ({clock(time)})
-                    </button>
-                    <button
-                      className="button small"
-                      onClick={() => seek(selectedChord.start_ms)}
-                    >
-                      Ir aquí
+                      Usar posición del reproductor
                     </button>
                   </div>
                 ) : (
@@ -1423,6 +1403,7 @@ export function SongWorkspace({
                   textSize={textSize}
                   follow={false}
                   edit={sheetEdit}
+                  getTime={playerMs}
                 />
               </section>
               {showSequence && (

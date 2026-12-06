@@ -3,6 +3,7 @@ import { Check, Music2, Timer, X } from "lucide-react";
 import type { ChordSegment, LyricSegment } from "../lib/types";
 import { sheetLines, chordAnchor, chordColumns } from "../lib/chordSheet";
 import { activeAt, clock } from "../lib/timeline";
+import { formatTime, parseTime } from "../lib/timeText";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
 import { currentChordPosition, scrollForChord } from "../lib/chordFollow";
 
@@ -53,23 +54,24 @@ interface Hit {
 
 function AddChordForm({
   defaultMs,
-  playerMs,
+  getPlayerMs,
   anchorWord,
   position,
   onCommit,
   onCancel,
 }: {
   defaultMs: number;
-  playerMs: number;
+  getPlayerMs: () => number;
   anchorWord: string;
   position: { left: number; top: number };
   onCommit: (label: string, ms: number) => void;
   onCancel: () => void;
 }) {
   const [label, setLabel] = useState("");
-  const [seconds, setSeconds] = useState((defaultMs / 1000).toFixed(1));
-  const ms = Math.round(Number(seconds) * 1000);
-  const ok = !!label.trim() && seconds.trim() !== "" && Number.isFinite(ms);
+  const [seconds, setSeconds] = useState(formatTime(defaultMs));
+  const parsed = parseTime(seconds);
+  const ms = parsed ?? 0;
+  const ok = !!label.trim() && parsed !== null;
   return (
     <form
       className="chord-add-pop"
@@ -98,13 +100,12 @@ function AddChordForm({
         />
       </label>
       <label>
-        Segundo
+        Minuto en que suena
         <input
           className="chord-input"
-          aria-label="Segundo en que suena"
-          type="number"
-          min={0}
-          step={0.1}
+          aria-label="Tiempo en que suena"
+          inputMode="decimal"
+          placeholder="0:00.0"
           value={seconds}
           onChange={(e) => setSeconds(e.target.value)}
         />
@@ -112,9 +113,9 @@ function AddChordForm({
       <button
         type="button"
         className="text-button"
-        onClick={() => setSeconds((playerMs / 1000).toFixed(1))}
+        onClick={() => setSeconds(formatTime(getPlayerMs()))}
       >
-        <Timer size={13} /> Usar posición del reproductor ({clock(playerMs)})
+        <Timer size={13} /> Usar posición del reproductor
       </button>
       <div className="chord-add-actions">
         <button type="submit" className="button small primary" disabled={!ok}>
@@ -172,6 +173,7 @@ export function ChordSheet({
   follow = true,
   onFollowChange,
   edit,
+  getTime,
 }: {
   lyrics: LyricSegment[];
   chords: ChordSegment[];
@@ -181,6 +183,7 @@ export function ChordSheet({
   follow?: boolean;
   onFollowChange?: (enabled: boolean) => void;
   edit?: ChordSheetEdit;
+  getTime?: () => number;
 }) {
   const [inline, setInline] = useState<string | null>(null);
   const [drag, setDrag] = useState<{
@@ -602,7 +605,7 @@ export function ChordSheet({
         <AddChordForm
           anchorWord={lines[adding.line].words[adding.word].text}
           defaultMs={lines[adding.line].words[adding.word].start_ms}
-          playerMs={time}
+          getPlayerMs={() => getTime?.() ?? time}
           position={{ left: adding.left, top: adding.top }}
           onCancel={() => setAdding(null)}
           onCommit={(label, ms) => {
