@@ -356,6 +356,12 @@ button svg {
   flex-direction: column;
   min-height: 0;
   flex: 1;
+  /* Si los paneles abiertos no caben, toda la pista se desplaza. */
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.song-workspace > * {
+  flex-shrink: 0;
 }
 .song-heading {
   display: flex;
@@ -656,7 +662,9 @@ button svg {
 .results-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  /* La letra siempre conserva una altura útil. */
+  flex: 1 0 max(440px, 55vh);
   min-height: 0;
   gap: 16px;
 }

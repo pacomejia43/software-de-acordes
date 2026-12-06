@@ -419,6 +419,16 @@ export function SongWorkspace({
     practice.settings.capo,
     practice.settings.prefer_flats,
   ]);
+  // En «Editar letra y acordes» los acordes se ven en el tono original (sin
+  // transportar), así que sus diagramas también.
+  const diagramChords = useMemo(() => {
+    if (view !== "edit") return viewChords;
+    const flats = practice.settings.prefer_flats;
+    return chords.map((c) => ({
+      ...c,
+      label: transposeLabel(c.label, 0, flats),
+    }));
+  }, [view, viewChords, chords, practice.settings.prefer_flats]);
   const displayChords = useMemo(() => readableChords(viewChords), [viewChords]);
   const pulseLines = useMemo(
     () => beatGrid(practice.settings, song.duration_ms),
@@ -438,6 +448,14 @@ export function SongWorkspace({
     [lyrics, sequenceChords],
   );
   const activeChord = activeAt(displayChords, time);
+  const diagramActive =
+    view === "edit"
+      ? transposeLabel(
+          selectedChord?.label ?? "",
+          0,
+          practice.settings.prefer_flats,
+        ) || undefined
+      : activeChord?.label;
   const nextChord = sequenceChords.find(
     (c) => c.start_ms > time && c.label !== "N",
   );
@@ -1288,8 +1306,8 @@ export function SongWorkspace({
             )}
           {
             <SongChordDiagrams
-              chords={viewChords}
-              activeLabel={activeChord?.label}
+              chords={diagramChords}
+              activeLabel={diagramActive}
               onOpen={onOpenChords}
             />
           }

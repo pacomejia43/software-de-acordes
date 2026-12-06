@@ -34,6 +34,7 @@ export function SongMenu({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [custom, setCustom] = useState(false);
+  const [draft, setDraft] = useState(color ?? shown);
   useEffect(() => {
     const away = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) onClose();
@@ -60,7 +61,7 @@ export function SongMenu({
         left: Math.min(x, window.innerWidth - 232),
         top: Math.max(
           8,
-          Math.min(y, window.innerHeight - (custom ? 470 : 230)),
+          Math.min(y, window.innerHeight - (custom ? 530 : 230)),
         ),
       }}
     >
@@ -103,11 +104,25 @@ export function SongMenu({
         <Palette size={15} /> Otro color…
       </button>
       {custom && (
-        <ColorPicker
-          value={color ?? shown}
-          disabled={locked}
-          onChange={(hex) => onColor(hex)}
-        />
+        <>
+          <ColorPicker value={draft} disabled={locked} onChange={setDraft} />
+          <div className="cp-actions">
+            <button type="button" onClick={onClose}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={locked}
+              onClick={() => {
+                onColor(draft);
+                onClose();
+              }}
+            >
+              Aceptar
+            </button>
+          </div>
+        </>
       )}
       <button
         role="menuitem"

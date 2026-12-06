@@ -453,3 +453,20 @@ select,
   border-radius: 6px;
   border: 1px solid rgb(0 0 0 / 0.2);
 }
+.cp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 4px 2px;
+}
+.song-menu .cp-actions button {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  background: linear-gradient(180deg, #fff, #e3e9f4);
+}
+.song-menu .cp-actions button.primary {
+  color: #fff;
+  border-color: #1f4f9f;
+  background: linear-gradient(180deg, #4d8ae6, #2a63c0);
+}
