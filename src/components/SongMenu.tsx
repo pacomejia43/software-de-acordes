@@ -1,14 +1,19 @@
-import { useEffect, useRef } from "react";
-import { Lock, LockOpen, Pencil } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Lock, LockOpen, Palette, Pencil } from "lucide-react";
+import { hexToHsv, hsvToHex } from "../lib/color";
+import { ColorPicker } from "./ColorPicker";
 
 /** Matices de cristal que se pueden elegir para una pista. */
-export const SONG_HUES = [4, 28, 48, 88, 150, 178, 204, 232, 268, 316];
+export const SONG_HUES = [4, 28, 48, 88, 150, 178, 204, 232, 268, 316].map(
+  (h) => hsvToHex({ h, s: 0.42, v: 0.92 }),
+);
 
 /** Menú de clic derecho sobre el título de una pista: color, nombre y candado. */
 export function SongMenu({
   x,
   y,
   color,
+  shown,
   locked,
   onColor,
   onRename,
@@ -17,14 +22,18 @@ export function SongMenu({
 }: {
   x: number;
   y: number;
-  color: number | null;
+  /** Color elegido (#rrggbb) o null si es automático. */
+  color: string | null;
+  /** Color con que se ve ahora la pista, para abrir el selector. */
+  shown: string;
   locked: boolean;
-  onColor: (hue: number | null) => void;
+  onColor: (hex: string | null) => void;
   onRename: () => void;
   onLock: (locked: boolean) => void;
   onClose: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const [custom, setCustom] = useState(false);
   useEffect(() => {
     const away = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) onClose();
@@ -49,22 +58,25 @@ export function SongMenu({
       aria-label="Opciones de la pista"
       style={{
         left: Math.min(x, window.innerWidth - 232),
-        top: Math.min(y, window.innerHeight - 200),
+        top: Math.max(
+          8,
+          Math.min(y, window.innerHeight - (custom ? 470 : 230)),
+        ),
       }}
     >
       <p>Color de la pista</p>
       <div className="song-menu-swatches" aria-label="Color de la pista">
-        {SONG_HUES.map((hue) => (
+        {SONG_HUES.map((hex) => (
           <button
-            key={hue}
+            key={hex}
             role="menuitemradio"
-            aria-checked={color === hue}
-            aria-label={`Color ${hue}`}
+            aria-checked={color === hex}
+            aria-label={`Color ${hex}`}
             disabled={locked}
-            className={color === hue ? "selected" : ""}
-            style={{ ["--hue" as string]: hue }}
+            className={color === hex ? "selected" : ""}
+            style={{ ["--hue" as string]: hexToHsv(hex)?.h }}
             onClick={() => {
-              onColor(hue);
+              onColor(hex);
               onClose();
             }}
           />
@@ -82,6 +94,21 @@ export function SongMenu({
           Auto
         </button>
       </div>
+      <button
+        role="menuitem"
+        aria-expanded={custom}
+        disabled={locked}
+        onClick={() => setCustom((open) => !open)}
+      >
+        <Palette size={15} /> Otro color…
+      </button>
+      {custom && (
+        <ColorPicker
+          value={color ?? shown}
+          disabled={locked}
+          onChange={(hex) => onColor(hex)}
+        />
+      )}
       <button
         role="menuitem"
         disabled={locked}

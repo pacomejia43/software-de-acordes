@@ -29,6 +29,14 @@ describe("banco de guitarra", () => {
     expect(findGuitarChord("C:maj")?.id).toBe("C");
     expect(findGuitarChord("CM7")?.id).toBe("Cmaj7");
     expect(findGuitarChord("Cm7")?.id).toBe("Cm7");
+    expect(findGuitarChord("Csus2")?.id).toBe("Csus2");
+    expect(findGuitarChord("Dsus")?.id).toBe("Dsus4");
+    expect(findGuitarChord("A9")?.id).toBe("A9");
+    expect(findGuitarChord("CM9")?.id).toBe("Cmaj9");
+    expect(findGuitarChord("Am6")?.id).toBe("Am6");
+    expect(findGuitarChord("Bdim")?.id).toBe("Bdim");
+    expect(findGuitarChord("G+")?.id).toBe("Gaug");
+    expect(findGuitarChord("Ebdim7")?.id).toBe("D#dim7");
     expect(findGuitarChord("C♯")?.id).toBe("C#");
     expect(findGuitarChord("Cb")?.id).toBe("B");
     expect(findGuitarChord("B#")?.id).toBe("C");
@@ -43,10 +51,9 @@ describe("banco de guitarra", () => {
       "N",
       "",
       "C/E",
-      "Cdim",
-      "Csus4",
-      "Cadd9",
-      "Cmaj9",
+      "Cm7b5",
+      "Csus4/G",
+      "C13",
       "Amigo",
       "C basura",
     ])
@@ -61,15 +68,26 @@ describe("banco de guitarra", () => {
 
   it("cada posición produce notas de su acorde y una digitación coherente", () => {
     const tuning = [4, 9, 2, 7, 11, 4];
-    const intervals = {
+    const intervals: Record<string, number[]> = {
       major: [0, 4, 7],
       minor: [0, 3, 7],
       "7": [0, 4, 7, 10],
       maj7: [0, 4, 7, 11],
       m7: [0, 3, 7, 10],
+      "6": [0, 4, 7, 9],
+      m6: [0, 3, 7, 9],
+      "9": [0, 4, 7, 10, 14],
+      m9: [0, 3, 7, 10, 14],
+      maj9: [0, 4, 7, 11, 14],
+      add9: [0, 4, 7, 14],
+      sus2: [0, 2, 7],
+      sus4: [0, 5, 7],
+      dim: [0, 3, 6],
+      dim7: [0, 3, 6, 9],
+      aug: [0, 4, 8],
     };
-    expect(GUITAR_CHORDS).toHaveLength(60);
-    expect(new Set(GUITAR_CHORDS.map((c) => c.id)).size).toBe(60);
+    expect(GUITAR_CHORDS).toHaveLength(192);
+    expect(new Set(GUITAR_CHORDS.map((c) => c.id)).size).toBe(192);
     for (const chord of GUITAR_CHORDS) {
       expect(chord.voicings.length).toBeGreaterThanOrEqual(2);
       for (const shape of chord.voicings) {

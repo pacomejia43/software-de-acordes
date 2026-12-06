@@ -30,7 +30,7 @@ export const api = {
     call<SongDocument>("save_edits", { id, expectedRevision, edits }),
   rename: (id: string, title: string) =>
     call<SongDocument>("rename_song", { id, title }),
-  setColor: (id: string, color: number | null) =>
+  setColor: (id: string, color: string | null) =>
     call<SongDocument>("set_song_color", { id, color }),
   setLock: (id: string, locked: boolean) =>
     call<SongDocument>("set_song_lock", { id, locked }),

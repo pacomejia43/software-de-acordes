@@ -53,6 +53,7 @@ export interface SongDocument {
   locked?: boolean;
   /** Matiz 0–359 elegido para la pista; sin valor, uno automático. */
   color?: number | null;
+  tint?: string | null;
 }
 export interface SongMarker {
   id: string;

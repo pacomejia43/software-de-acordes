@@ -90,6 +90,7 @@ impl Store {
             key_shift: 0,
             locked: false,
             color: None,
+            tint: None,
         };
         if let Some(prepared) = prepared {
             std::fs::rename(prepared, self.song_dir(&song.id)?)?;
@@ -320,11 +321,20 @@ impl Store {
         })
     }
 
-    pub fn set_song_color(&self, id: &str, color: Option<u16>) -> Result<SongDocument> {
-        anyhow::ensure!(color.is_none_or(|c| c < 360), "El color no es válido.");
+    pub fn set_song_color(&self, id: &str, color: Option<String>) -> Result<SongDocument> {
+        let color = color.map(|c| c.trim().to_ascii_lowercase());
+        anyhow::ensure!(
+            color.as_deref().is_none_or(|c| {
+                c.len() == 7
+                    && c.starts_with('#')
+                    && c[1..].chars().all(|d| d.is_ascii_hexdigit())
+            }),
+            "El color no es válido."
+        );
         self.update_meta(id, |song| {
             anyhow::ensure!(!song.locked, LOCKED);
-            song.color = color;
+            song.color = None;
+            song.tint = color;
             Ok(())
         })
     }

@@ -5,6 +5,7 @@ import { sheetLines, chordAnchor, chordColumns } from "../lib/chordSheet";
 import { activeAt, clock } from "../lib/timeline";
 import { formatTime, parseTime } from "../lib/timeText";
 import { chordRepresentatives, readableChords } from "../lib/chordDisplay";
+import { transposeLabel } from "../lib/transpose";
 import { currentChordPosition, scrollForChord } from "../lib/chordFollow";
 
 export interface DropTarget {
@@ -174,6 +175,7 @@ export function ChordSheet({
   onFollowChange,
   edit,
   getTime,
+  flats = false,
 }: {
   lyrics: LyricSegment[];
   chords: ChordSegment[];
@@ -184,7 +186,11 @@ export function ChordSheet({
   onFollowChange?: (enabled: boolean) => void;
   edit?: ChordSheetEdit;
   getTime?: () => number;
+  /** Escribe los acordes con bemoles (solo cambia cómo se ven). */
+  flats?: boolean;
 }) {
+  const shown = (label: string) =>
+    flats ? transposeLabel(label, 0, true) : label;
   const [inline, setInline] = useState<string | null>(null);
   const [drag, setDrag] = useState<{
     chord: ChordSegment;
@@ -455,7 +461,7 @@ export function ChordSheet({
                           <Fragment key={k}>
                             {edit && inline === `${i}:${j}:${k}` ? (
                               <ChordInput
-                                initial={c.label}
+                                initial={shown(c.label)}
                                 onCommit={(label) => {
                                   setInline(null);
                                   edit.onReplace(c, label);
@@ -486,8 +492,8 @@ export function ChordSheet({
                                 ]
                                   .filter(Boolean)
                                   .join(" ")}
-                                aria-label={`Acorde ${c.label} sobre ${word.text}`}
-                                data-chord={c.label}
+                                aria-label={`Acorde ${shown(c.label)} sobre ${word.text}`}
+                                data-chord={shown(c.label)}
                                 data-review-needed={
                                   c.evidence_kind !== "manual" && c.score < 0.62
                                     ? "true"
@@ -518,7 +524,7 @@ export function ChordSheet({
                                   onSeek(c.start_ms);
                                 }}
                               >
-                                {c.label}
+                                {shown(c.label)}
                               </button>
                             )}
                           </Fragment>
@@ -560,7 +566,7 @@ export function ChordSheet({
               edit && inline === `inst:${i}` ? (
                 <ChordInput
                   key={i}
-                  initial={c.label}
+                  initial={shown(c.label)}
                   onCommit={(label) => {
                     setInline(null);
                     edit.onReplace(c, label);
@@ -577,13 +583,13 @@ export function ChordSheet({
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                  aria-label={`Acorde instrumental ${c.label}, ${clock(c.start_ms)}`}
+                  aria-label={`Acorde instrumental ${shown(c.label)}, ${clock(c.start_ms)}`}
                   aria-current={i === instrumentalIndex ? "true" : undefined}
                   aria-pressed={edit ? edit.selected === c : undefined}
                   data-current-chord={
                     i === instrumentalIndex ? "true" : undefined
                   }
-                  data-chord={c.label}
+                  data-chord={shown(c.label)}
                   onDoubleClick={() => edit && setInline(`inst:${i}`)}
                   onPointerDown={(e) => startDrag(e, c)}
                   onDragStart={(e) => e.preventDefault()}
@@ -593,7 +599,7 @@ export function ChordSheet({
                     onSeek(c.start_ms);
                   }}
                 >
-                  <strong>{c.label}</strong>
+                  <strong>{shown(c.label)}</strong>
                   <small>{clock(c.start_ms)}</small>
                 </button>
               ),
@@ -629,7 +635,7 @@ export function ChordSheet({
             className="chord-ghost"
             style={{ left: drag.x + 10, top: drag.y + 10 }}
           >
-            {drag.chord.label}
+            {shown(drag.chord.label)}
           </div>
           {drag.hit && (
             <div

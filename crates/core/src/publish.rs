@@ -137,6 +137,7 @@ mod tests {
             key_shift: 0,
             locked: false,
             color: None,
+            tint: None,
         }
     }
 

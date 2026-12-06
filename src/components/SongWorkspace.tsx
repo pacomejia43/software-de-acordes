@@ -1502,6 +1502,7 @@ export function SongWorkspace({
                   follow={false}
                   edit={locked ? undefined : sheetEdit}
                   getTime={playerMs}
+                  flats={practice.settings.prefer_flats}
                 />
               </section>
               {showSequence && (

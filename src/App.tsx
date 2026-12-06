@@ -23,14 +23,30 @@ import { ChordBankDialog } from "./components/ChordBankDialog";
 import { mergeSong } from "./lib/songMerge";
 import { TitleEditor } from "./components/TitleEditor";
 import { SongMenu } from "./components/SongMenu";
+import { hsvToHex, tintVars } from "./lib/color";
 import { DiscardChangesDialog } from "./components/DiscardChangesDialog";
 
-const songHue = (song: { id: string; color?: number | null }) => {
+const songHue = (song: {
+  id: string;
+  color?: number | null;
+  tint?: string | null;
+}) => {
+  const tint = song.tint ? tintVars(song.tint) : null;
+  if (tint) return tint.hue;
   if (typeof song.color === "number") return song.color;
   let h = 7;
   for (const c of song.id) h = (h * 31 + c.charCodeAt(0)) % 360;
   return h;
 };
+const songStyle = (song: {
+  id: string;
+  color?: number | null;
+  tint?: string | null;
+}) =>
+  ({
+    "--hue": songHue(song),
+    "--sat": (song.tint && tintVars(song.tint)?.sat) ?? 1,
+  }) as React.CSSProperties;
 export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -90,6 +106,7 @@ export default function App() {
                     ...s,
                     title: saved.title,
                     color: saved.color,
+                    tint: saved.tint,
                     locked: saved.locked,
                   }
                 : s,
@@ -399,7 +416,7 @@ export default function App() {
               <div
                 key={s.id}
                 className="song-item selected"
-                style={{ "--hue": songHue(s) } as React.CSSProperties}
+                style={songStyle(s)}
               >
                 <Music2 size={18} />
                 <span>
@@ -417,7 +434,7 @@ export default function App() {
               <button
                 key={s.id}
                 className={`song-item ${selected === s.id ? "selected" : ""}`}
-                style={{ "--hue": songHue(s) } as React.CSSProperties}
+                style={songStyle(s)}
                 title={`${s.title} (doble clic para renombrar)`}
                 onClick={() => selected !== s.id && navigate(s.id)}
                 onDoubleClick={() =>
@@ -592,10 +609,14 @@ export default function App() {
             <SongMenu
               x={menu.x}
               y={menu.y}
-              color={typeof target.color === "number" ? target.color : null}
+              color={target.tint ?? null}
+              shown={
+                target.tint ??
+                hsvToHex({ h: songHue(target), s: 0.42, v: 0.92 })
+              }
               locked={!!target.locked}
               onClose={() => setMenu(null)}
-              onColor={(hue) => void songAction(api.setColor(target.id, hue))}
+              onColor={(hex) => void songAction(api.setColor(target.id, hex))}
               onRename={() => setRenaming(target.id)}
               onLock={(locked) =>
                 void songAction(api.setLock(target.id, locked))

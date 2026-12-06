@@ -190,7 +190,11 @@ export async function demoInvoke<T>(
     }
     case "set_song_color": {
       if (song.locked) throw new Error("La pista está bloqueada.");
-      song = { ...song, color: (args.color as number | null) ?? null };
+      song = {
+        ...song,
+        color: null,
+        tint: (args.color as string | null) ?? null,
+      };
       return ok(song);
     }
     case "set_song_lock": {

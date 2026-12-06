@@ -232,7 +232,7 @@ fn a_locked_song_rejects_every_change_until_unlocked() {
     let locked = store.set_song_lock(&song.id, true).unwrap();
     assert!(locked.locked);
     assert!(store.rename_song(&song.id, "Otro").is_err());
-    assert!(store.set_song_color(&song.id, Some(120)).is_err());
+    assert!(store.set_song_color(&song.id, Some("#33aa77".into())).is_err());
     assert!(store
         .save_edits(
             &song.id,
@@ -254,10 +254,15 @@ fn a_locked_song_rejects_every_change_until_unlocked() {
     let open = store.set_song_lock(&song.id, false).unwrap();
     assert_eq!(store.rename_song(&song.id, "Otro").unwrap().title, "Otro");
     assert_eq!(
-        store.set_song_color(&song.id, Some(120)).unwrap().color,
-        Some(120)
+        store
+            .set_song_color(&song.id, Some("#33AA77".into()))
+            .unwrap()
+            .tint
+            .as_deref(),
+        Some("#33aa77")
     );
-    assert!(store.set_song_color(&song.id, Some(400)).is_err());
+    assert!(store.set_song_color(&song.id, Some("rojo".into())).is_err());
+    assert!(store.set_song_color(&song.id, Some("#12345".into())).is_err());
     assert!(!open.locked);
 }
 

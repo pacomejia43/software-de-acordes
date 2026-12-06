@@ -266,7 +266,7 @@ fn rename_song(id: String, title: String, service: State<'_, AppService>) -> Rep
 #[tauri::command]
 fn set_song_color(
     id: String,
-    color: Option<u16>,
+    color: Option<String>,
     service: State<'_, AppService>,
 ) -> Reply<SongDocument> {
     service.store.set_song_color(&id, color).map_err(error)

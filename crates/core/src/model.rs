@@ -152,6 +152,9 @@ pub struct SongDocument {
     /// Matiz (0–359) del color de la pista; sin valor, uno automático.
     #[serde(default)]
     pub color: Option<u16>,
+    /// Color libre elegido por el usuario (#rrggbb); tiene prioridad sobre `color`.
+    #[serde(default)]
+    pub tint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

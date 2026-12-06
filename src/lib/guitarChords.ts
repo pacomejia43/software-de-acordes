@@ -1,4 +1,20 @@
-export type ChordQuality = "major" | "minor" | "7" | "maj7" | "m7";
+export type ChordQuality =
+  | "major"
+  | "minor"
+  | "7"
+  | "maj7"
+  | "m7"
+  | "6"
+  | "m6"
+  | "9"
+  | "m9"
+  | "maj9"
+  | "add9"
+  | "sus2"
+  | "sus4"
+  | "dim"
+  | "dim7"
+  | "aug";
 type SixStrings = [number, number, number, number, number, number];
 export interface GuitarVoicing {
   frets: SixStrings; // Sixth (low E) to first (high E); -1 muted, 0 open.
@@ -37,12 +53,24 @@ export const CHORD_QUALITIES: {
   { id: "7", label: "Séptima", suffix: "7" },
   { id: "maj7", label: "Séptima mayor", suffix: "maj7" },
   { id: "m7", label: "Séptima menor", suffix: "m7" },
+  { id: "6", label: "Sexta", suffix: "6" },
+  { id: "m6", label: "Sexta menor", suffix: "m6" },
+  { id: "9", label: "Novena", suffix: "9" },
+  { id: "m9", label: "Novena menor", suffix: "m9" },
+  { id: "maj9", label: "Novena mayor", suffix: "maj9" },
+  { id: "add9", label: "Añadida 9", suffix: "add9" },
+  { id: "sus2", label: "Suspendido 2", suffix: "sus2" },
+  { id: "sus4", label: "Suspendido 4", suffix: "sus4" },
+  { id: "dim", label: "Disminuido", suffix: "dim" },
+  { id: "dim7", label: "Disminuido séptima", suffix: "dim7" },
+  { id: "aug", label: "Aumentado", suffix: "aug" },
 ];
 
 // Movable E and A families. Finger 1 holds the barre after transposition.
 const families: Record<
   ChordQuality,
-  [SixStrings, SixStrings, SixStrings, SixStrings]
+  // [forma con la tónica en la 6.ª, dedos, forma con la tónica en la 5.ª, dedos]
+  [SixStrings, SixStrings, SixStrings?, SixStrings?]
 > = {
   major: [
     [0, 2, 2, 1, 0, 0],
@@ -73,6 +101,72 @@ const families: Record<
     [1, 3, 1, 1, 1, 1],
     [-1, 0, 2, 0, 1, 0],
     [0, 1, 3, 1, 2, 1],
+  ],
+  "6": [
+    [0, -1, 2, 1, 2, 0],
+    [1, 0, 3, 2, 4, 1],
+    [-1, 0, 2, 2, 2, 2],
+    [0, 1, 3, 3, 3, 4],
+  ],
+  m6: [
+    [0, -1, 2, 0, 2, 0],
+    [1, 0, 3, 1, 4, 1],
+    [-1, 0, -1, 2, 1, 2],
+    [0, 1, 0, 3, 2, 4],
+  ],
+  "9": [
+    [0, 2, 0, 1, 0, 2],
+    [1, 3, 1, 2, 1, 4],
+    [-1, 0, 2, 4, 2, 3],
+    [0, 1, 3, 4, 2, 3],
+  ],
+  m9: [
+    [0, 2, 0, 0, 0, 2],
+    [1, 3, 1, 1, 1, 4],
+    [-1, 0, -1, 4, 1, 3],
+    [0, 1, 0, 4, 2, 3],
+  ],
+  maj9: [
+    [0, 2, 1, 1, 0, 2],
+    [1, 3, 2, 2, 1, 4],
+    [-1, 0, -1, 4, 2, 4],
+    [0, 1, 0, 3, 2, 4],
+  ],
+  add9: [
+    [0, -1, 2, 1, 0, 2],
+    [1, 0, 3, 2, 1, 4],
+    [-1, 0, 2, 4, 2, 0],
+    [0, 1, 2, 4, 3, 1],
+  ],
+  sus2: [
+    [0, 2, 4, 4, 0, 0],
+    [1, 2, 4, 4, 1, 1],
+    [-1, 0, 2, 2, 0, 0],
+    [0, 1, 3, 4, 1, 1],
+  ],
+  sus4: [
+    [0, 2, 2, 2, 0, 0],
+    [1, 2, 3, 4, 1, 1],
+    [-1, 0, 2, 2, 3, 0],
+    [0, 1, 2, 3, 4, 1],
+  ],
+  dim: [
+    [0, 1, 2, 0, -1, -1],
+    [1, 2, 4, 1, 0, 0],
+    [-1, 0, 1, 2, 1, -1],
+    [0, 1, 2, 4, 3, 0],
+  ],
+  dim7: [
+    [0, 1, 2, 0, 2, -1],
+    [1, 2, 3, 1, 4, 0],
+    [-1, 0, 1, 2, 1, 2],
+    [0, 1, 2, 3, 2, 4],
+  ],
+  aug: [
+    [0, 3, 2, 1, 1, 0],
+    [1, 4, 3, 2, 2, 1],
+    [-1, 0, 3, 2, 2, 1],
+    [0, 1, 4, 3, 3, 2],
   ],
 };
 const openShapes: Record<string, [SixStrings, SixStrings]> = {
@@ -165,21 +259,31 @@ function movable(
   frets: SixStrings,
   fingers: SixStrings,
   offset: number,
-  from: number,
 ): GuitarVoicing {
   const shifted = frets.map((f) => (f < 0 ? -1 : f + offset)) as SixStrings;
+  // La cejilla cubre las cuerdas seguidas que quedan en el traste de la tónica,
+  // sin pasar por una cuerda sin tocar.
+  const zeros = frets.flatMap((f, s) => (f === 0 ? [s] : []));
+  const from = zeros[0];
+  let to = from;
+  while (to < 5 && frets[to + 1] >= 0 && zeros.some((z) => z > to)) to++;
+  to = Math.max(...zeros.filter((z) => z <= to), from);
   return {
     frets: shifted,
     fingers: fingers.map((f, s) => (shifted[s] <= 0 ? 0 : f)) as SixStrings,
-    barres: offset ? [{ fret: offset, from, to: 5 }] : [],
+    barres:
+      offset && zeros.length > 1 && to > from
+        ? [{ fret: offset, from, to }]
+        : [],
   };
 }
 export const GUITAR_CHORDS: GuitarChord[] = CHORD_ROOTS.flatMap((root, pitch) =>
   CHORD_QUALITIES.map((quality) => {
     const id = root.id + quality.suffix;
     const [eFrets, eFingers, aFrets, aFingers] = families[quality.id];
-    const eShape = movable(eFrets, eFingers, (pitch - 4 + 12) % 12, 0);
-    const aShape = movable(aFrets, aFingers, (pitch - 9 + 12) % 12, 1);
+    const shapes = [movable(eFrets, eFingers, (pitch - 4 + 12) % 12)];
+    if (aFrets && aFingers)
+      shapes.push(movable(aFrets, aFingers, (pitch - 9 + 12) % 12));
     const open = openShapes[id];
     const voicings: GuitarVoicing[] = open
       ? [
@@ -191,7 +295,7 @@ export const GUITAR_CHORDS: GuitarChord[] = CHORD_ROOTS.flatMap((root, pitch) =>
         ]
       : [];
     // Keep the lowest useful positions first, and avoid duplicate open shapes.
-    for (const shape of [eShape, aShape].sort(
+    for (const shape of shapes.sort(
       (a, b) => Math.max(...a.frets) - Math.max(...b.frets),
     )) {
       if (!voicings.some((v) => v.frets.join() === shape.frets.join()))
@@ -257,9 +361,34 @@ export function findGuitarChord(label: string): GuitarChord | undefined {
     maj7: "maj7",
     m7: "m7",
     min7: "m7",
+    "6": "6",
+    maj6: "6",
+    m6: "m6",
+    min6: "m6",
+    "9": "9",
+    dom9: "9",
+    m9: "m9",
+    min9: "m9",
+    M9: "maj9",
+    maj9: "maj9",
+    add9: "add9",
+    add2: "add9",
+    sus2: "sus2",
+    sus4: "sus4",
+    sus: "sus4",
+    dim: "dim",
+    "°": "dim",
+    dim7: "dim7",
+    "°7": "dim7",
+    aug: "aug",
+    "+": "aug",
   };
   const quality =
-    aliases[suffix === "M" || suffix === "M7" ? suffix : suffix.toLowerCase()];
+    aliases[
+      suffix === "M" || suffix === "M7" || suffix === "M9"
+        ? suffix
+        : suffix.toLowerCase()
+    ];
   return quality
     ? GUITAR_CHORDS.find((c) => c.root === pitch && c.quality === quality)
     : undefined;
