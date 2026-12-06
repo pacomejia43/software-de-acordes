@@ -1,4 +1,6 @@
 use crate::model::*;
+
+const LOCKED: &str = "La pista está bloqueada. Quita el candado para hacer cambios.";
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::{
@@ -85,6 +87,9 @@ impl Store {
             analysis: serde_json::json!({}),
             practice: PracticeSettings::default(),
             practice_revision: 0,
+            key_shift: 0,
+            locked: false,
+            color: None,
         };
         if let Some(prepared) = prepared {
             std::fs::rename(prepared, self.song_dir(&song.id)?)?;
@@ -130,6 +135,10 @@ impl Store {
         anyhow::ensure!(
             song.revision == expected_revision,
             "La canción cambió. Vuelve a abrirla antes de eliminarla."
+        );
+        anyhow::ensure!(
+            !song.locked,
+            "La pista está bloqueada. Quita el candado para hacer cambios."
         );
 
         // Resolve both sides before moving or recursively deleting a directory.
@@ -224,6 +233,10 @@ impl Store {
     /// vigente ni en el historial, y un nuevo análisis no la reemplaza.
     pub fn save_edits(&self, id: &str, revision: u64, mut edits: Edits) -> Result<SongDocument> {
         let saved = self.update(id, Some(revision), |song| {
+            anyhow::ensure!(
+                !song.locked,
+                "La pista está bloqueada. Quita el candado para hacer cambios."
+            );
             if edits.lyrics.is_none() && song.edits.lyrics.is_some() {
                 edits.lyrics = song.edits.lyrics.clone();
             }
@@ -273,26 +286,84 @@ impl Store {
         Ok(())
     }
 
-    /// Cambia solo el título: no es una corrección de contenido, no crea revisión.
-    pub fn rename_song(&self, id: &str, title: &str) -> Result<SongDocument> {
-        let title = title.trim();
-        anyhow::ensure!(
-            !title.is_empty() && title.chars().count() <= 200,
-            "El título debe tener entre 1 y 200 caracteres."
-        );
+    /// Cambios de metadatos (título, color, candado): no crean revisión.
+    fn update_meta(
+        &self,
+        id: &str,
+        f: impl FnOnce(&mut SongDocument) -> Result<()>,
+    ) -> Result<SongDocument> {
         self.song_dir(id)?;
         let mut conn = self.connection()?;
         let tx = conn.transaction()?;
         let json: String =
             tx.query_row("SELECT document FROM songs WHERE id=?1", [id], |r| r.get(0))?;
         let mut song: SongDocument = serde_json::from_str(&json)?;
-        song.title = title.to_string();
+        f(&mut song)?;
         tx.execute(
             "UPDATE songs SET document=?1 WHERE id=?2",
             params![serde_json::to_string(&song)?, id],
         )?;
         tx.commit()?;
         Ok(song)
+    }
+
+    pub fn rename_song(&self, id: &str, title: &str) -> Result<SongDocument> {
+        let title = title.trim().to_string();
+        anyhow::ensure!(
+            !title.is_empty() && title.chars().count() <= 200,
+            "El título debe tener entre 1 y 200 caracteres."
+        );
+        self.update_meta(id, |song| {
+            anyhow::ensure!(!song.locked, LOCKED);
+            song.title = title;
+            Ok(())
+        })
+    }
+
+    pub fn set_song_color(&self, id: &str, color: Option<u16>) -> Result<SongDocument> {
+        anyhow::ensure!(color.is_none_or(|c| c < 360), "El color no es válido.");
+        self.update_meta(id, |song| {
+            anyhow::ensure!(!song.locked, LOCKED);
+            song.color = color;
+            Ok(())
+        })
+    }
+
+    pub fn set_song_lock(&self, id: &str, locked: bool) -> Result<SongDocument> {
+        self.update_meta(id, |song| {
+            song.locked = locked;
+            Ok(())
+        })
+    }
+
+    /// Fija el tono actual como tono original: transpone los acordes guardados y
+    /// recuerda los semitonos para el audio. La transposición vuelve a «Original».
+    pub fn rebase_key(&self, id: &str, expected_revision: u64) -> Result<SongDocument> {
+        self.update(id, Some(expected_revision), |song| {
+            anyhow::ensure!(!song.locked, LOCKED);
+            let shift = i32::from(song.practice.transpose);
+            anyhow::ensure!(shift != 0, "No hay un cambio de tono que fijar.");
+            let key = song.key_shift + shift;
+            anyhow::ensure!(
+                (-12..=12).contains(&key),
+                "El tono queda fuera del rango de ±12 semitonos."
+            );
+            let flats = song.practice.prefer_flats;
+            for chord in song
+                .chords
+                .iter_mut()
+                .chain(song.edits.chords.iter_mut().flatten())
+            {
+                chord.label = crate::notation::transpose_label(&chord.label, shift, flats);
+                if let Some(root) = chord.root {
+                    chord.root = Some((i32::from(root) + shift).rem_euclid(12) as u8);
+                }
+            }
+            song.key_shift = key;
+            song.practice.transpose = 0;
+            song.practice_revision += 1;
+            Ok(())
+        })
     }
 
     pub fn save_practice(
@@ -312,6 +383,14 @@ impl Store {
             "La canción cambió. Vuelve a abrirla antes de guardar la práctica."
         );
         crate::practice::validate(&settings, song.duration_ms)?;
+        anyhow::ensure!(
+            !song.locked
+                || (settings.transpose == song.practice.transpose
+                    && settings.capo == song.practice.capo
+                    && settings.prefer_flats == song.practice.prefer_flats
+                    && settings.notes == song.practice.notes),
+            "La pista está bloqueada. Quita el candado para hacer cambios."
+        );
         song.practice = settings;
         song.practice_revision = song
             .practice_revision
@@ -347,6 +426,7 @@ impl Store {
     pub fn save_analysis(&self, id: &str, result: AnalysisResult) -> Result<SongDocument> {
         validate_segments(result.duration_ms, &result.lyrics, &result.chords)?;
         self.update(id, None, |song| {
+            anyhow::ensure!(!song.locked, "La pista está bloqueada. Quita el candado para hacer cambios.");
             if let Some(video) = result.analysis.get("youtube")
                 .and_then(|value| crate::media::youtube_metadata(value, &song.source).ok()) {
                 if song.title == format!("YouTube · {}", video.id) {

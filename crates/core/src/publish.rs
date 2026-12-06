@@ -134,6 +134,9 @@ mod tests {
                 ..Default::default()
             },
             practice_revision: 0,
+            key_shift: 0,
+            locked: false,
+            color: None,
         }
     }
 

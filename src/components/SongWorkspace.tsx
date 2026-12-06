@@ -13,6 +13,7 @@ import {
   Check,
   History,
   LoaderCircle,
+  Lock,
   Pause,
   Pencil,
   Play,
@@ -30,7 +31,7 @@ import {
   MicOff,
 } from "lucide-react";
 import { api } from "../lib/ipc";
-import { clampShift, formatTone } from "../lib/tone";
+import { MAX_SHIFT, formatTone } from "../lib/tone";
 import { activeAt, clock, validateEdits } from "../lib/timeline";
 import { alignLyrics } from "../lib/chordSheet";
 import { formatTime, parseTime } from "../lib/timeText";
@@ -81,6 +82,9 @@ interface Props {
   onDelete: () => Promise<void>;
   onPrepareStems: () => Promise<void>;
   onRename: (title: string) => Promise<void>;
+  renaming: boolean;
+  onRenaming: (value: boolean) => void;
+  onMenu: (x: number, y: number) => void;
 }
 export function SongWorkspace({
   song,
@@ -96,6 +100,9 @@ export function SongWorkspace({
   onDelete,
   onPrepareStems,
   onRename,
+  renaming: renamingTitle,
+  onRenaming: setRenamingTitle,
+  onMenu,
 }: Props) {
   const [lyrics, setLyrics] = useState<LyricSegment[]>(
     song.edits.lyrics ?? song.lyrics,
@@ -123,7 +130,8 @@ export function SongWorkspace({
     }
   };
   const [lyricDialog, setLyricDialog] = useState(false);
-  const [renamingTitle, setRenamingTitle] = useState(false);
+  const locked = !!song.locked;
+  const keyShift = song.key_shift ?? 0;
   const [selectedChord, setSelectedChord] = useState<ChordSegment | null>(null);
   const chordHistory = useRef<
     { lyrics: LyricSegment[]; chords: ChordSegment[] }[]
@@ -229,7 +237,7 @@ export function SongWorkspace({
     }
     setTracksLoading(true);
     void api
-      .stemTracks(song.id, audioShift)
+      .stemTracks(song.id, audioShift + keyShift)
       .then((next) => {
         if (alive) setTracks(next);
       })
@@ -250,6 +258,7 @@ export function SongWorkspace({
     separation?.practice?.preparation_id,
     song.analysis.run_id,
     audioShift,
+    keyShift,
   ]);
   useEffect(() => {
     if (voiceOff && tracks.length === 4) setMixerEnabled(true);
@@ -281,7 +290,7 @@ export function SongWorkspace({
     }
     setShiftBusy(audioShift !== 0 || shiftOnly);
     void api
-      .audio(song.id, audioShift)
+      .audio(song.id, audioShift + keyShift)
       .then((src) => {
         if (!alive) return;
         const element = audio.current;
@@ -303,7 +312,7 @@ export function SongWorkspace({
     return () => {
       alive = false;
     };
-  }, [sourceKey, audioShift]);
+  }, [sourceKey, audioShift, keyShift]);
   useEffect(() => {
     if (audio.current) audio.current.playbackRate = rate;
   }, [rate]);
@@ -462,15 +471,47 @@ export function SongWorkspace({
     }
   };
   const shiftBy = (delta: number) => {
-    const transpose = clampShift(practice.settings.transpose + delta);
+    if (locked) {
+      notify("La pista está bloqueada. Quita el candado.", true);
+      return;
+    }
+    const transpose = Math.max(
+      -MAX_SHIFT - keyShift,
+      Math.min(MAX_SHIFT - keyShift, practice.settings.transpose + delta),
+    );
     if (transpose === practice.settings.transpose) return;
     changePractice({ ...practice.settings, transpose });
     void practice.save().catch((e) => notify(String(e), true));
   };
   const resetShift = () => {
-    if (!practice.settings.transpose) return;
+    if (locked || !practice.settings.transpose) return;
     changePractice({ ...practice.settings, transpose: 0 });
     void practice.save().catch((e) => notify(String(e), true));
+  };
+  const toggleFlats = () => {
+    if (locked) {
+      notify("La pista está bloqueada. Quita el candado.", true);
+      return;
+    }
+    changePractice({
+      ...practice.settings,
+      prefer_flats: !practice.settings.prefer_flats,
+    });
+    void practice.save().catch((e) => notify(String(e), true));
+  };
+  const rebaseKey = async () => {
+    if (dirty || practice.pending) {
+      notify("Guarda los cambios pendientes antes de fijar el tono.", true);
+      return;
+    }
+    try {
+      const saved = await api.rebaseKey(song.id, song.revision);
+      setAudioShift(0);
+      onSaved(saved);
+      notify("Listo: el tono nuevo es ahora el tono original.");
+    } catch (e) {
+      notify(String(e), true);
+    }
   };
   const toggleVoice = async () => {
     if (voiceOff) {
@@ -592,6 +633,16 @@ export function SongWorkspace({
   };
   const changePractice = (next: typeof practice.settings) => {
     if (
+      locked &&
+      (next.transpose !== practice.settings.transpose ||
+        next.capo !== practice.settings.capo ||
+        next.prefer_flats !== practice.settings.prefer_flats ||
+        JSON.stringify(next.notes) !== JSON.stringify(practice.settings.notes))
+    ) {
+      notify("La pista está bloqueada. Quita el candado.", true);
+      return;
+    }
+    if (
       next.loop_enabled !== practice.settings.loop_enabled ||
       next.loop_start_ms !== practice.settings.loop_start_ms ||
       next.loop_end_ms !== practice.settings.loop_end_ms
@@ -675,16 +726,24 @@ export function SongWorkspace({
           <h1
             title={`${song.title} (doble clic para renombrar)`}
             className="renaming-title"
-            onDoubleClick={() => setRenamingTitle(true)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onMenu(e.clientX, e.clientY);
+            }}
+            onDoubleClick={() =>
+              locked
+                ? notify("La pista está bloqueada. Quita el candado.", true)
+                : setRenamingTitle(true)
+            }
           >
-            {song.title}
+            {locked && <Lock size={18} className="heading-lock" />} {song.title}
           </h1>
         )}
         <div className="song-heading-actions">
           <button
             className="button"
             aria-label={ready ? "Volver a analizar" : "Analizar canción"}
-            disabled={!!job || dirty}
+            disabled={!!job || dirty || locked}
             onClick={() => {
               void (async () => {
                 await onAnalyze();
@@ -749,7 +808,7 @@ export function SongWorkspace({
                 ? "Termina o cancela el análisis antes de eliminar"
                 : "Eliminar canción"
             }
-            disabled={busy || saving}
+            disabled={busy || saving || locked}
             onClick={() => setDeleteOpen(true)}
           >
             <Trash2 size={19} />
@@ -1048,6 +1107,39 @@ export function SongWorkspace({
                 <button
                   type="button"
                   className="voice-toggle"
+                  aria-pressed={practice.settings.prefer_flats}
+                  aria-label={
+                    practice.settings.prefer_flats
+                      ? "Usar sostenidos"
+                      : "Usar bemoles"
+                  }
+                  title="Cambiar entre sostenidos (G♯) y bemoles (A♭)"
+                  onClick={toggleFlats}
+                >
+                  {practice.settings.prefer_flats
+                    ? "♭ Bemoles"
+                    : "♯ Sostenidos"}
+                </button>
+                {practice.settings.transpose !== 0 && !locked && (
+                  <button
+                    type="button"
+                    className="voice-toggle"
+                    title="Este tono pasa a ser el tono original de la pista (acordes y audio)"
+                    disabled={busy || dirty || practice.pending}
+                    onClick={() => void rebaseKey()}
+                  >
+                    Fijar como tono original
+                  </button>
+                )}
+                {keyShift !== 0 && (
+                  <span className="key-base" title="Tono original ya ajustado">
+                    Base {keyShift > 0 ? "+" : "−"}
+                    {formatTone(Math.abs(keyShift)).replace(/^\+/, "")}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="voice-toggle"
                   aria-pressed={voiceOff}
                   aria-label={voiceOff ? "Activar la voz" : "Silenciar la voz"}
                   title={
@@ -1241,7 +1333,7 @@ export function SongWorkspace({
                   <button
                     className="button"
                     aria-label="Editar letra"
-                    disabled={busy || saving}
+                    disabled={busy || saving || locked}
                     onClick={() => setLyricDialog(true)}
                   >
                     <Pencil size={17} /> Editar letra
@@ -1249,7 +1341,7 @@ export function SongWorkspace({
                   <button
                     className="button"
                     aria-label="Deshacer último cambio"
-                    disabled={!chordHistory.current.length}
+                    disabled={locked || !chordHistory.current.length}
                     onClick={undoChords}
                   >
                     <Undo2 size={17} /> Deshacer
@@ -1330,6 +1422,12 @@ export function SongWorkspace({
                   }
                 }}
               >
+                {locked && (
+                  <p className="edit-hint locked-hint" role="status">
+                    <Lock size={14} /> Pista bloqueada: solo lectura. Quita el
+                    candado con clic derecho sobre el título.
+                  </p>
+                )}
                 <p className="edit-hint">
                   <strong>Arrastra</strong> un acorde justo sobre la sílaba
                   donde cambia (su segundo no se mueve) ·{" "}
@@ -1402,7 +1500,7 @@ export function SongWorkspace({
                   onSeek={seek}
                   textSize={textSize}
                   follow={false}
-                  edit={sheetEdit}
+                  edit={locked ? undefined : sheetEdit}
                   getTime={playerMs}
                 />
               </section>

@@ -273,3 +273,100 @@ select,
     background: #f4f6fa;
   }
 }
+
+/* Menú de clic derecho de la pista */
+.song-menu {
+  position: fixed;
+  z-index: 80;
+  width: 222px;
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-edge);
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 0.93),
+    rgb(236 241 250 / 0.86)
+  );
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow:
+    var(--shine),
+    0 18px 44px rgb(40 52 90 / 0.3);
+  font-size: 14px;
+}
+.song-menu p {
+  font-size: 12px;
+  color: #5b6577;
+  padding: 0 4px;
+}
+.song-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+.song-menu > button:hover:not(:disabled) {
+  background: rgb(120 140 190 / 0.18);
+}
+.song-menu small {
+  color: #5b6577;
+  padding: 2px 6px;
+  line-height: 1.35;
+}
+.song-menu-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 4px 8px;
+}
+.song-menu-swatches button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.9), transparent 45%),
+    linear-gradient(160deg, hsl(var(--hue) 75% 78%), hsl(var(--hue) 65% 58%));
+  box-shadow: 0 2px 6px hsl(var(--hue) 50% 35% / 0.4);
+}
+.song-menu-swatches button.selected {
+  outline: 2px solid #245bb5;
+  outline-offset: 1px;
+}
+.song-menu-swatches button.auto {
+  width: auto;
+  border-radius: 12px;
+  padding: 0 9px;
+  font-size: 12px;
+  background: linear-gradient(180deg, #fff, #e3e9f4);
+  box-shadow: none;
+}
+.song-lock {
+  margin-left: auto;
+  opacity: 0.8;
+}
+.key-base {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #3f5f9a;
+  background: rgb(255 255 255 / 0.6);
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.heading-lock {
+  vertical-align: -2px;
+  margin-right: 4px;
+  color: #3f5f9a;
+}
+.locked-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgb(255 238 200 / 0.7);
+}

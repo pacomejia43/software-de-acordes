@@ -222,3 +222,63 @@ fn rename_changes_only_the_title_without_a_revision() {
     assert_eq!(store.load_song(&song.id).unwrap().title, "Nuevo título");
     assert!(store.rename_song(&song.id, "   ").is_err());
 }
+
+#[test]
+fn a_locked_song_rejects_every_change_until_unlocked() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Bloqueada", "local").unwrap();
+    let ready = store.save_analysis(&song.id, analysis()).unwrap();
+    let locked = store.set_song_lock(&song.id, true).unwrap();
+    assert!(locked.locked);
+    assert!(store.rename_song(&song.id, "Otro").is_err());
+    assert!(store.set_song_color(&song.id, Some(120)).is_err());
+    assert!(store
+        .save_edits(
+            &song.id,
+            ready.revision,
+            Edits {
+                lyrics: None,
+                chords: None
+            }
+        )
+        .is_err());
+    assert!(store.save_analysis(&song.id, analysis()).is_err());
+    assert!(store.rebase_key(&song.id, ready.revision).is_err());
+    let mut practice = locked.practice.clone();
+    practice.transpose = 2;
+    assert!(store
+        .save_practice(&song.id, ready.revision, practice)
+        .is_err());
+    assert!(store.delete_song(&song.id, ready.revision).is_err());
+    let open = store.set_song_lock(&song.id, false).unwrap();
+    assert_eq!(store.rename_song(&song.id, "Otro").unwrap().title, "Otro");
+    assert_eq!(
+        store.set_song_color(&song.id, Some(120)).unwrap().color,
+        Some(120)
+    );
+    assert!(store.set_song_color(&song.id, Some(400)).is_err());
+    assert!(!open.locked);
+}
+
+#[test]
+fn rebasing_the_key_bakes_the_transposition_into_the_chords() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let song = store.create_song("Tono", "local").unwrap();
+    let ready = store.save_analysis(&song.id, analysis()).unwrap();
+    let mut practice = ready.practice.clone();
+    practice.transpose = 2;
+    practice.prefer_flats = true;
+    let with_tone = store
+        .save_practice(&song.id, ready.revision, practice)
+        .unwrap();
+    let rebased = store.rebase_key(&song.id, with_tone.revision).unwrap();
+    assert_eq!(rebased.chords[0].label, "D");
+    assert_eq!(rebased.chords[0].root, Some(2));
+    assert_eq!(rebased.key_shift, 2);
+    assert_eq!(rebased.practice.transpose, 0);
+    assert!(rebased.revision > with_tone.revision);
+    // Sin cambio de tono pendiente no hay nada que fijar.
+    assert!(store.rebase_key(&song.id, rebased.revision).is_err());
+}

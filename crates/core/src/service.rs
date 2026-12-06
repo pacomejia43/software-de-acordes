@@ -90,7 +90,10 @@ impl Service {
             .active
             .lock()
             .map_err(|_| anyhow::anyhow!("No se pudo reservar el análisis."))?;
-        self.store.load_song(id)?;
+        anyhow::ensure!(
+            !self.store.load_song(id)?.locked,
+            "La pista está bloqueada. Quita el candado para volver a analizarla."
+        );
         anyhow::ensure!(
             active.is_none(),
             "Ya hay un análisis en curso. Espera o cancélalo antes de iniciar otro."

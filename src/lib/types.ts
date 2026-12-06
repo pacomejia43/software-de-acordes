@@ -47,6 +47,12 @@ export interface SongDocument {
   analysis: Record<string, unknown>;
   practice?: PracticeSettings;
   practice_revision?: number;
+  /** Semitonos ya incorporados al tono «original» (acordes y audio). */
+  key_shift?: number;
+  /** Con candado no se puede cambiar nada de la pista. */
+  locked?: boolean;
+  /** Matiz 0–359 elegido para la pista; sin valor, uno automático. */
+  color?: number | null;
 }
 export interface SongMarker {
   id: string;

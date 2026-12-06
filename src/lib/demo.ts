@@ -1,6 +1,7 @@
 // Modo demostración: sin Tauri (navegador) la app usa esta canción de ejemplo
 // en memoria para poder revisar la interfaz sin instalar el escritorio.
 import { defaultPractice } from "./practice";
+import { transposeLabel } from "./transpose";
 import type {
   Bootstrap,
   ChordSegment,
@@ -185,6 +186,38 @@ export async function demoInvoke<T>(
     }
     case "rename_song": {
       song = { ...song, title: String(args.title).trim() || song.title };
+      return ok(song);
+    }
+    case "set_song_color": {
+      if (song.locked) throw new Error("La pista está bloqueada.");
+      song = { ...song, color: (args.color as number | null) ?? null };
+      return ok(song);
+    }
+    case "set_song_lock": {
+      song = { ...song, locked: Boolean(args.locked) };
+      return ok(song);
+    }
+    case "rebase_key": {
+      const current = song.practice ?? defaultPractice();
+      const shift = current.transpose;
+      if (song.locked || !shift) throw new Error("No hay un tono que fijar.");
+      const move = (c: ChordSegment): ChordSegment => ({
+        ...c,
+        label: transposeLabel(c.label, shift, current.prefer_flats),
+        root: c.root === null ? null : (c.root + shift + 120) % 12,
+      });
+      song = {
+        ...song,
+        revision: song.revision + 1,
+        chords: song.chords.map(move),
+        edits: {
+          ...song.edits,
+          chords: song.edits.chords ? song.edits.chords.map(move) : null,
+        },
+        key_shift: (song.key_shift ?? 0) + shift,
+        practice: { ...current, transpose: 0 },
+        practice_revision: (song.practice_revision ?? 0) + 1,
+      };
       return ok(song);
     }
     case "save_practice": {

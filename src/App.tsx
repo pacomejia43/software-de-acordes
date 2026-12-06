@@ -7,6 +7,7 @@ import {
   Guitar,
   Link2,
   LoaderCircle,
+  Lock,
   Music2,
   Search,
   Settings2,
@@ -21,11 +22,13 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { ChordBankDialog } from "./components/ChordBankDialog";
 import { mergeSong } from "./lib/songMerge";
 import { TitleEditor } from "./components/TitleEditor";
+import { SongMenu } from "./components/SongMenu";
 import { DiscardChangesDialog } from "./components/DiscardChangesDialog";
 
-const songHue = (id: string) => {
+const songHue = (song: { id: string; color?: number | null }) => {
+  if (typeof song.color === "number") return song.color;
   let h = 7;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  for (const c of song.id) h = (h * 31 + c.charCodeAt(0)) % 360;
   return h;
 };
 export default function App() {
@@ -72,24 +75,38 @@ export default function App() {
     [],
   );
   const [renaming, setRenaming] = useState<string | null>(null);
-  // Un solo cambio de título se refleja en la lista, el encabezado y el progreso.
-  const renameSong = async (id: string, title: string) => {
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(
+    null,
+  );
+  // Color, candado y título no cambian el contenido: se reflejan en la lista.
+  const patchMeta = (saved: SongDocument) =>
+    setData((current) =>
+      current
+        ? {
+            ...current,
+            songs: current.songs.map((s) =>
+              s.id === saved.id
+                ? {
+                    ...s,
+                    title: saved.title,
+                    color: saved.color,
+                    locked: saved.locked,
+                  }
+                : s,
+            ),
+          }
+        : current,
+    );
+  const songAction = async (action: Promise<SongDocument>) => {
     try {
-      const saved = await api.rename(id, title);
-      setData((current) =>
-        current
-          ? {
-              ...current,
-              songs: current.songs.map((s) =>
-                s.id === id ? { ...s, title: saved.title } : s,
-              ),
-            }
-          : current,
-      );
+      patchMeta(await action);
     } catch (e) {
       notify(String(e), true);
     }
   };
+  // Un solo cambio de título se refleja en la lista, el encabezado y el progreso.
+  const renameSong = (id: string, title: string) =>
+    songAction(api.rename(id, title));
   const refresh = useCallback(async () => {
     await ensureCloseGuard.current?.();
     const next = await api.bootstrap();
@@ -382,7 +399,7 @@ export default function App() {
               <div
                 key={s.id}
                 className="song-item selected"
-                style={{ "--hue": songHue(s.id) } as React.CSSProperties}
+                style={{ "--hue": songHue(s) } as React.CSSProperties}
               >
                 <Music2 size={18} />
                 <span>
@@ -400,10 +417,18 @@ export default function App() {
               <button
                 key={s.id}
                 className={`song-item ${selected === s.id ? "selected" : ""}`}
-                style={{ "--hue": songHue(s.id) } as React.CSSProperties}
+                style={{ "--hue": songHue(s) } as React.CSSProperties}
                 title={`${s.title} (doble clic para renombrar)`}
                 onClick={() => selected !== s.id && navigate(s.id)}
-                onDoubleClick={() => setRenaming(s.id)}
+                onDoubleClick={() =>
+                  s.locked
+                    ? notify("La pista está bloqueada. Quita el candado.", true)
+                    : setRenaming(s.id)
+                }
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ id: s.id, x: e.clientX, y: e.clientY });
+                }}
               >
                 <Music2 size={18} />
                 <span>
@@ -413,6 +438,13 @@ export default function App() {
                     {s.warnings.length ? " · Con avisos" : ""}
                   </small>
                 </span>
+                {s.locked && (
+                  <Lock
+                    size={14}
+                    className="song-lock"
+                    aria-label="Bloqueada"
+                  />
+                )}
               </button>
             ),
           )}
@@ -482,6 +514,9 @@ export default function App() {
             modelReady={data?.diagnostics.model.available ?? false}
             onAnalyze={() => startAnalysis(song)}
             onRename={(title) => renameSong(song.id, title)}
+            renaming={renaming === song.id}
+            onRenaming={(value) => setRenaming(value ? song.id : null)}
+            onMenu={(x, y) => setMenu({ id: song.id, x, y })}
             onSaved={(saved) =>
               setData((current) =>
                 current
@@ -550,6 +585,24 @@ export default function App() {
           <h2>Soltar archivo</h2>
         </div>
       )}
+      {menu &&
+        (() => {
+          const target = data?.songs.find((x) => x.id === menu.id);
+          return target ? (
+            <SongMenu
+              x={menu.x}
+              y={menu.y}
+              color={typeof target.color === "number" ? target.color : null}
+              locked={!!target.locked}
+              onClose={() => setMenu(null)}
+              onColor={(hue) => void songAction(api.setColor(target.id, hue))}
+              onRename={() => setRenaming(target.id)}
+              onLock={(locked) =>
+                void songAction(api.setLock(target.id, locked))
+              }
+            />
+          ) : null;
+        })()}
       {toast && (
         <div
           className={`toast ${toast.error ? "toast-error" : ""}`}

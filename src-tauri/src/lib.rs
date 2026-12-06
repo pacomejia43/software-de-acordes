@@ -264,6 +264,29 @@ fn rename_song(id: String, title: String, service: State<'_, AppService>) -> Rep
     service.store.rename_song(&id, &title).map_err(error)
 }
 #[tauri::command]
+fn set_song_color(
+    id: String,
+    color: Option<u16>,
+    service: State<'_, AppService>,
+) -> Reply<SongDocument> {
+    service.store.set_song_color(&id, color).map_err(error)
+}
+#[tauri::command]
+fn set_song_lock(id: String, locked: bool, service: State<'_, AppService>) -> Reply<SongDocument> {
+    service.store.set_song_lock(&id, locked).map_err(error)
+}
+#[tauri::command]
+fn rebase_key(
+    id: String,
+    expected_revision: u64,
+    service: State<'_, AppService>,
+) -> Reply<SongDocument> {
+    service
+        .store
+        .rebase_key(&id, expected_revision)
+        .map_err(error)
+}
+#[tauri::command]
 fn get_revisions(id: String, service: State<'_, AppService>) -> Reply<Vec<u64>> {
     service.store.revisions(&id).map_err(error)
 }
@@ -388,6 +411,9 @@ pub fn run() {
             cancel_analysis,
             save_edits,
             rename_song,
+            set_song_color,
+            set_song_lock,
+            rebase_key,
             get_revisions,
             get_revision,
             save_settings,

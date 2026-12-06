@@ -143,6 +143,15 @@ pub struct SongDocument {
     pub practice: PracticeSettings,
     #[serde(default)]
     pub practice_revision: u64,
+    /// Semitonos que ya forman parte del tono «original» de esta canción.
+    #[serde(default)]
+    pub key_shift: i32,
+    /// Con candado nadie cambia letra, acordes, tono, título ni color.
+    #[serde(default)]
+    pub locked: bool,
+    /// Matiz (0–359) del color de la pista; sin valor, uno automático.
+    #[serde(default)]
+    pub color: Option<u16>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
