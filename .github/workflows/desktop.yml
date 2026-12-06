@@ -57,10 +57,25 @@ jobs:
           deno-version: v2.x
       - name: Windows dependencies
         if: runner.os == 'Windows'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path '.local/downloads' | Out-Null
           # La build «full» (con rubberband) solo se distribuye en 7z.
-          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.7z' -OutFile '.local/downloads/ffmpeg.7z'
+          # gyan.dev a veces devuelve 503: se reintenta y, si sigue caído, se usa
+          # el espejo oficial del mismo autor en GitHub.
+          $ok = $false
+          foreach ($try in 1..4) {
+            try {
+              Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.7z' -OutFile '.local/downloads/ffmpeg.7z'
+              $ok = $true; break
+            } catch { Write-Host "gyan.dev falló ($try): $($_.Exception.Message)"; Start-Sleep -Seconds (10 * $try) }
+          }
+          if (-not $ok) {
+            $release = Invoke-RestMethod 'https://api.github.com/repos/GyanD/codexffmpeg/releases/latest' -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN" }
+            $asset = $release.assets | Where-Object { $_.name -like '*-full_build.7z' } | Select-Object -First 1
+            Invoke-WebRequest $asset.browser_download_url -OutFile '.local/downloads/ffmpeg.7z'
+          }
           7z x '.local/downloads/ffmpeg.7z' '-o.local/ffmpeg' -y | Out-Null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ffmpegBin = (Get-ChildItem '.local/ffmpeg' -Filter ffmpeg.exe -Recurse | Select-Object -First 1).Directory.FullName
