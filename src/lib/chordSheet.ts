@@ -1,7 +1,7 @@
 import type { ChordSegment, LyricAnchor, LyricSegment } from "./types";
 import { chordRepresentatives, readableChords } from "./chordDisplay";
 export function isSectionHeading(text: string) {
-  return /^(CORO|ESTROFA|VERSO|INTRO|PUENTE|OUTRO|PRE[- ]?CORO|INSTRUMENTAL)(\s+\d+)?[:.]?$/.test(
+  return /^(CORO|ESTROFA|VERSO|INTRO|PUENTE|OUTRO|PRE[- ]?CORO|INSTRUMENTAL|SOLO|CORTES?|RIFF|INTERLUDIO)(\s+\d+)?[:.]?$/.test(
     text.trim(),
   );
 }

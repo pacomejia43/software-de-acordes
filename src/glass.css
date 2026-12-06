@@ -470,3 +470,33 @@ select,
   border-color: #1f4f9f;
   background: linear-gradient(180deg, #4d8ae6, #2a63c0);
 }
+
+/* Añadir parte instrumental */
+.section-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.section-kinds button {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #d5dbe5);
+  background: linear-gradient(180deg, #fff, #e8edf6);
+}
+.section-kinds button.selected {
+  color: #fff;
+  border-color: #1f4f9f;
+  background: linear-gradient(180deg, #4d8ae6, #2a63c0);
+}
+.section-times {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.section-times label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: #526072;
+}

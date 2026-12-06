@@ -30,6 +30,11 @@ fn is_heading(text: &str) -> bool {
         "PRE-CORO",
         "PRE CORO",
         "INSTRUMENTAL",
+        "SOLO",
+        "CORTE",
+        "CORTES",
+        "RIFF",
+        "INTERLUDIO",
     ]
     .iter()
     .any(|s| {

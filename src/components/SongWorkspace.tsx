@@ -10,6 +10,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowDownToLine,
   ArrowLeft,
+  ListPlus,
   Check,
   History,
   LoaderCircle,
@@ -64,6 +65,7 @@ import { usePracticeTransport } from "./usePracticeTransport";
 import { useStemMixer } from "./useStemMixer";
 import { PracticeTools } from "./PracticeTools";
 import { transposeLabel } from "../lib/transpose";
+import { SECTION_KINDS, insertSection } from "../lib/sections";
 import { beatGrid } from "../lib/practiceTiming";
 import { findGuitarChord } from "../lib/guitarChords";
 import { auditionRange } from "../lib/practice";
@@ -130,6 +132,7 @@ export function SongWorkspace({
     }
   };
   const [lyricDialog, setLyricDialog] = useState(false);
+  const [sectionDialog, setSectionDialog] = useState(false);
   const locked = !!song.locked;
   const keyShift = song.key_shift ?? 0;
   const [selectedChord, setSelectedChord] = useState<ChordSegment | null>(null);
@@ -1358,6 +1361,14 @@ export function SongWorkspace({
                   </button>
                   <button
                     className="button"
+                    aria-label="Añadir parte instrumental"
+                    disabled={busy || saving || locked}
+                    onClick={() => setSectionDialog(true)}
+                  >
+                    <ListPlus size={17} /> Añadir parte
+                  </button>
+                  <button
+                    className="button"
                     aria-label="Deshacer último cambio"
                     disabled={locked || !chordHistory.current.length}
                     onClick={undoChords}
@@ -1573,6 +1584,39 @@ export function SongWorkspace({
           }}
         />
       )}
+      {sectionDialog && (
+        <SectionDialog
+          startMs={playerMs()}
+          lyrics={lyrics}
+          durationMs={song.duration_ms}
+          getPlayerMs={playerMs}
+          onClose={() => setSectionDialog(false)}
+          onApply={(kind, start, end) => {
+            const result = insertSection(
+              lyrics,
+              chords,
+              kind,
+              start,
+              end,
+              song.duration_ms,
+            );
+            if (typeof result === "string") {
+              notify(result, true);
+              return;
+            }
+            setSectionDialog(false);
+            chordHistory.current = [
+              ...chordHistory.current.slice(-49),
+              { lyrics, chords },
+            ];
+            setLyrics(result.lyrics);
+            markDirty();
+            notify(
+              "Parte añadida. Haz doble clic sobre un ♪ para poner un acorde.",
+            );
+          }}
+        />
+      )}
       {deleteOpen && (
         <DeleteSongDialog
           title={song.title}
@@ -1593,6 +1637,108 @@ export function SongWorkspace({
           notify={notify}
         />
       )}
+    </div>
+  );
+}
+
+function SectionDialog({
+  startMs,
+  lyrics,
+  durationMs,
+  getPlayerMs,
+  onClose,
+  onApply,
+}: {
+  startMs: number;
+  lyrics: LyricSegment[];
+  durationMs: number;
+  getPlayerMs: () => number;
+  onClose: () => void;
+  onApply: (kind: string, start: number, end: number) => void;
+}) {
+  const startAt = Math.max(0, Math.round(startMs));
+  const nextLyric = lyrics.find((l) => l.start_ms > startAt)?.start_ms;
+  const [kind, setKind] = useState<string>(SECTION_KINDS[0].id);
+  const [start, setStart] = useState(formatTime(startAt));
+  const [end, setEnd] = useState(
+    formatTime(Math.min(durationMs, nextLyric ?? durationMs, startAt + 8000)),
+  );
+  const startValue = parseTime(start);
+  const endValue = parseTime(end);
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="dialog section-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="section-dialog-title"
+      >
+        <button
+          className="dialog-close icon-button"
+          aria-label="Cerrar añadir parte"
+          onClick={onClose}
+        >
+          <X size={20} />
+        </button>
+        <h2 id="section-dialog-title">Añadir parte instrumental</h2>
+        <p>
+          Crea un tramo con nombre (intro, solo, cortes…) y una fila de ♪ para
+          poner sus acordes con doble clic. Debe caer en un hueco sin letra.
+        </p>
+        <div className="section-kinds" role="radiogroup" aria-label="Tipo">
+          {SECTION_KINDS.map((k) => (
+            <button
+              key={k.id}
+              role="radio"
+              aria-checked={kind === k.id}
+              className={kind === k.id ? "selected" : ""}
+              onClick={() => setKind(k.id)}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+        <div className="section-times">
+          <label>
+            Empieza en
+            <input
+              className="text-input"
+              aria-label="Empieza en"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+          <label>
+            Termina en
+            <input
+              className="text-input"
+              aria-label="Termina en"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </label>
+        </div>
+        <button
+          className="button"
+          onClick={() => setStart(formatTime(getPlayerMs()))}
+        >
+          Usar posición del reproductor como inicio
+        </button>
+        <div className="dialog-footer">
+          <button className="button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            className="button primary"
+            disabled={
+              startValue === null || endValue === null || endValue <= startValue
+            }
+            onClick={() => onApply(kind, startValue!, endValue!)}
+          >
+            <Check size={16} /> Añadir
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
