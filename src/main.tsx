@@ -6,6 +6,7 @@ import App from "./App";
 import "./styles.css";
 import "./chords.css";
 import "./teleprompter.css";
+import "./glass.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

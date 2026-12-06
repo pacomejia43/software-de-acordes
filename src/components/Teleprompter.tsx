@@ -80,11 +80,41 @@ const Row = memo(function Row({
   setRef,
   onSeek,
 }: RowProps) {
+  const local = useRef<HTMLDivElement | null>(null);
+  // Los acordes de una palabra nunca se encimen: si dos caen muy juntos, el
+  // segundo se corre a la derecha del primero (se mide con la letra ya pintada).
+  useLayoutEffect(() => {
+    const root = local.current;
+    if (!root) return;
+    const separate = () => {
+      root.querySelectorAll<HTMLElement>(".tp-chord-stack").forEach((stack) => {
+        const slots = Array.from(stack.children) as HTMLElement[];
+        slots.forEach((slot) => (slot.style.marginLeft = "0px"));
+        let right = 0;
+        for (const slot of slots) {
+          const pre = slot.querySelector<HTMLElement>(".tp-pre");
+          const chord = slot.querySelector<HTMLElement>(".tp-chord");
+          if (!pre || !chord) continue;
+          const left = Math.max(pre.offsetWidth, right);
+          slot.style.marginLeft = `${left - pre.offsetWidth}px`;
+          right = left + chord.offsetWidth + 8;
+        }
+      });
+    };
+    separate();
+    const observer = new ResizeObserver(separate);
+    observer.observe(root);
+    void document.fonts?.ready.then(separate);
+    return () => observer.disconnect();
+  }, [line]);
   if (line.kind === "blank")
     return <div className="tp-gap" ref={setRef} aria-hidden="true" />;
   return (
     <div
-      ref={setRef}
+      ref={(element) => {
+        local.current = element;
+        setRef(element);
+      }}
       className={`tp-row kind-${line.kind} is-${state}`}
       data-distance={Math.max(-3, Math.min(5, distance))}
       aria-current={state === "now" ? "true" : undefined}

@@ -1,0 +1,275 @@
+/* Tema de cristal: grises plateados translúcidos con brillos y reflejos.
+   Se carga al final; el teleprompter conserva su fondo negro. */
+:root {
+  --glass: rgb(255 255 255 / 0.55);
+  --glass-strong: rgb(255 255 255 / 0.72);
+  --glass-edge: rgb(255 255 255 / 0.85);
+  --glass-shadow: 0 10px 34px rgb(52 64 96 / 0.14);
+  --shine:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(120 132 160 / 0.12);
+  --line: rgb(150 162 184 / 0.38);
+}
+body {
+  background:
+    radial-gradient(
+      900px 520px at 8% -10%,
+      rgb(190 214 255 / 0.75),
+      transparent 60%
+    ),
+    radial-gradient(
+      800px 560px at 100% 0%,
+      rgb(226 205 255 / 0.6),
+      transparent 58%
+    ),
+    radial-gradient(
+      900px 600px at 70% 110%,
+      rgb(196 238 232 / 0.65),
+      transparent 60%
+    ),
+    linear-gradient(135deg, #e9edf3 0%, #d9dfe9 45%, #e6e9f0 100%);
+  background-attachment: fixed;
+}
+.app-shell {
+  background: transparent;
+}
+.app-toolbar,
+.sidebar {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.7),
+    rgb(240 243 249 / 0.5)
+  );
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: var(--shine);
+}
+.app-toolbar {
+  border-bottom: 1px solid var(--glass-edge);
+}
+.sidebar {
+  border-right: 1px solid var(--glass-edge);
+}
+.player-card,
+.lyrics-card:not(.prompter-card),
+.chord-sequence,
+.notice,
+.analysis-panel,
+.editor-card {
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--glass-edge);
+  border-radius: 12px;
+  box-shadow: var(--shine), var(--glass-shadow);
+}
+.lyrics-card.prompter-card {
+  border-radius: 12px;
+  box-shadow: var(--glass-shadow);
+}
+.chord-sheet {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.62),
+    rgb(246 248 252 / 0.5)
+  );
+}
+.lyrics-info,
+.edit-hint {
+  background: rgb(255 255 255 / 0.45);
+  border-bottom-color: rgb(255 255 255 / 0.7);
+}
+.chord-time-bar {
+  background: linear-gradient(
+    180deg,
+    rgb(255 244 205 / 0.8),
+    rgb(255 236 170 / 0.55)
+  );
+  border-bottom-color: rgb(236 212 138 / 0.7);
+}
+.button,
+.icon-button,
+.text-input,
+select,
+.search-field {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.95),
+    rgb(231 236 245 / 0.75)
+  );
+  border-color: rgb(158 170 192 / 0.55);
+  box-shadow: var(--shine);
+  border-radius: 8px;
+}
+.button:hover:not(:disabled),
+.icon-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fff, rgb(220 228 242 / 0.9));
+  border-color: rgb(120 140 176 / 0.7);
+}
+.button.primary {
+  background: linear-gradient(
+    180deg,
+    #5b95ee 0%,
+    #2f66c4 52%,
+    #2459b4 53%,
+    #3a73d2 100%
+  );
+  border-color: #2154a8;
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 20 70 / 0.35);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    0 4px 14px rgb(36 91 181 / 0.35);
+}
+.button.primary:hover:not(:disabled) {
+  background: linear-gradient(
+    180deg,
+    #6ea3f5 0%,
+    #3a72d2 52%,
+    #2a62c0 53%,
+    #4380de 100%
+  );
+}
+.results-tabs button.selected {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.9),
+    rgb(226 234 249 / 0.7)
+  );
+  border-radius: 8px 8px 0 0;
+  box-shadow: var(--shine);
+}
+.modal-backdrop {
+  background: rgb(60 72 100 / 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.dialog,
+.chord-add-pop {
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 0.9),
+    rgb(236 241 250 / 0.82)
+  );
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border: 1px solid var(--glass-edge);
+  border-radius: 16px;
+  box-shadow:
+    var(--shine),
+    0 24px 60px rgb(40 52 90 / 0.3);
+}
+
+/* Canciones como globos de cristal de color: cada una con su matiz. */
+.song-item {
+  --hue: 215;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid hsl(var(--hue) 70% 94% / 0.9);
+  border-radius: 14px;
+  padding: 11px 12px;
+  background:
+    radial-gradient(
+      120% 90% at 20% 0%,
+      hsl(var(--hue) 90% 97% / 0.95),
+      transparent 55%
+    ),
+    linear-gradient(
+      165deg,
+      hsl(var(--hue) 68% 86% / 0.82),
+      hsl(calc(var(--hue) + 24) 62% 74% / 0.72)
+    );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -8px 14px hsl(var(--hue) 60% 60% / 0.18),
+    0 6px 16px hsl(var(--hue) 55% 45% / 0.2);
+  color: hsl(var(--hue) 45% 22%);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    filter 0.15s;
+}
+.song-item::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 6%;
+  right: 38%;
+  top: 3px;
+  height: 42%;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.65),
+    rgb(255 255 255 / 0)
+  );
+  pointer-events: none;
+}
+.song-item:hover {
+  background:
+    radial-gradient(
+      120% 90% at 20% 0%,
+      hsl(var(--hue) 95% 98% / 1),
+      transparent 55%
+    ),
+    linear-gradient(
+      165deg,
+      hsl(var(--hue) 72% 88% / 0.9),
+      hsl(calc(var(--hue) + 24) 66% 76% / 0.82)
+    );
+  transform: translateY(-1px);
+  filter: saturate(1.1);
+}
+.song-item.selected {
+  background:
+    radial-gradient(
+      120% 90% at 20% 0%,
+      hsl(var(--hue) 100% 98% / 1),
+      transparent 52%
+    ),
+    linear-gradient(
+      165deg,
+      hsl(var(--hue) 78% 80% / 0.95),
+      hsl(calc(var(--hue) + 24) 72% 66% / 0.9)
+    );
+  border-color: hsl(var(--hue) 80% 98%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -10px 16px hsl(var(--hue) 70% 50% / 0.25),
+    0 0 0 2px hsl(var(--hue) 80% 62% / 0.55),
+    0 10px 24px hsl(var(--hue) 65% 42% / 0.32);
+}
+.song-item strong,
+.song-item.selected strong {
+  color: hsl(var(--hue) 55% 16%);
+  font-weight: 600;
+}
+.song-item small {
+  color: hsl(var(--hue) 30% 30% / 0.85);
+}
+.song-item svg {
+  color: hsl(var(--hue) 55% 30%);
+}
+.sequence-row.active,
+.chord-time-bar + * .active {
+  background: linear-gradient(180deg, #6ea3f5, #2f66c4);
+}
+.chord-sheet .sheet-chords button.active {
+  background: linear-gradient(180deg, #6ea3f5, #2459b4);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 0 0 3px rgb(55 118 220 / 0.45),
+    0 4px 12px rgb(36 91 181 / 0.4);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-toolbar,
+  .sidebar,
+  .player-card,
+  .lyrics-card:not(.prompter-card),
+  .dialog {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #f4f6fa;
+  }
+}

@@ -23,6 +23,11 @@ import { mergeSong } from "./lib/songMerge";
 import { TitleEditor } from "./components/TitleEditor";
 import { DiscardChangesDialog } from "./components/DiscardChangesDialog";
 
+const songHue = (id: string) => {
+  let h = 7;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+};
 export default function App() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -374,7 +379,11 @@ export default function App() {
         <div className="song-list">
           {visible.map((s) =>
             renaming === s.id ? (
-              <div key={s.id} className="song-item selected">
+              <div
+                key={s.id}
+                className="song-item selected"
+                style={{ "--hue": songHue(s.id) } as React.CSSProperties}
+              >
                 <Music2 size={18} />
                 <span>
                   <TitleEditor
@@ -391,6 +400,7 @@ export default function App() {
               <button
                 key={s.id}
                 className={`song-item ${selected === s.id ? "selected" : ""}`}
+                style={{ "--hue": songHue(s.id) } as React.CSSProperties}
                 title={`${s.title} (doble clic para renombrar)`}
                 onClick={() => selected !== s.id && navigate(s.id)}
                 onDoubleClick={() => setRenaming(s.id)}

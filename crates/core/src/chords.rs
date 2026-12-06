@@ -16,7 +16,9 @@ const BINS: usize = 88;
 const NOTES: usize = 72;
 const STATES: usize = 25;
 const N: usize = 24;
-pub const ENGINE: &str = "chroma-nnls-v2";
+pub const ENGINE: &str = "chroma-nnls-v3";
+/// Un cambio de acorde dura al menos esto (aprox.): evita dos acordes por compás.
+const MIN_RUN_FRAMES: usize = 10;
 const NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
 ];
@@ -132,7 +134,8 @@ pub fn analyze_wav(
             progress(0.35 + 0.60 * i as f32 / spectra.len() as f32);
         }
     }
-    let path = decode(&frames);
+    let mut path = decode(&frames);
+    absorb_short_runs(&mut path);
     let mut result = Vec::new();
     let mut first = 0;
     while first < path.len() {
@@ -294,6 +297,14 @@ fn classify(observed: &[f32; BINS], dictionary: &[Vec<(usize, f32)>], rms: f32) 
             best_harmonic = best_harmonic.max(harmonic_score);
         }
     }
+    // El bajo manda en el cambio: un acorde solo gana si su fundamental (o su
+    // tercera/quinta, en inversión) coincide con la nota grave dominante.
+    let bass_peak = bass.iter().copied().fold(0.0, f32::max);
+    let bass_root = if bass_peak > 1e-9 && bass_norm > 1e-9 && bass_peak / bass_norm > 0.55 {
+        bass.iter().position(|v| *v == bass_peak)
+    } else {
+        None
+    };
     let silent = rms < 0.001;
     let valid = !silent && active >= 3 && best_harmonic >= 0.65;
     // Brief weak frames may keep the surrounding chord. Actual silence remains
@@ -302,6 +313,17 @@ fn classify(observed: &[f32; BINS], dictionary: &[Vec<(usize, f32)>], rms: f32) 
     for s in 0..N {
         if valid {
             emissions[s] = (scores[s] - best) * 14.0;
+            if let Some(b) = bass_root {
+                let root = s / 2;
+                let third = if s % 2 == 1 { 3 } else { 4 };
+                emissions[s] -= if root == b {
+                    0.0
+                } else if (root + third) % 12 == b || (root + 7) % 12 == b {
+                    0.5
+                } else {
+                    1.2
+                };
+            }
         }
     }
     emissions[N] = if valid { -2.2 } else { 0.0 };
@@ -310,6 +332,47 @@ fn classify(observed: &[f32; BINS], dictionary: &[Vec<(usize, f32)>], rms: f32) 
         emissions,
         scores,
         silent,
+    }
+}
+
+/// Un acorde que dura menos de ~1 s entre dos acordes se absorbe en el vecino
+/// más largo: un cambio real se sostiene; un paso fugaz no es un acorde nuevo.
+fn absorb_short_runs(path: &mut [usize]) {
+    for _ in 0..4 {
+        let mut runs: Vec<(usize, usize, usize)> = Vec::new(); // estado, inicio, fin
+        let mut i = 0;
+        while i < path.len() {
+            let mut j = i + 1;
+            while j < path.len() && path[j] == path[i] {
+                j += 1;
+            }
+            runs.push((path[i], i, j));
+            i = j;
+        }
+        let mut changed = false;
+        for k in 1..runs.len().saturating_sub(1) {
+            let (state, a, b) = runs[k];
+            if state == N || b - a >= MIN_RUN_FRAMES {
+                continue;
+            }
+            let (prev, next) = (runs[k - 1], runs[k + 1]);
+            if prev.0 == N || next.0 == N {
+                continue;
+            }
+            let target = if prev.0 == next.0 || prev.2 - prev.1 >= next.2 - next.1 {
+                prev.0
+            } else {
+                next.0
+            };
+            for v in &mut path[a..b] {
+                *v = target;
+            }
+            changed = true;
+            break;
+        }
+        if !changed {
+            break;
+        }
     }
 }
 
@@ -328,7 +391,7 @@ fn decode(frames: &[Features]) -> Vec<usize> {
                 } else if s == N || p == N {
                     1.5
                 } else {
-                    2.4
+                    3.6
                 };
                 let candidate = value - penalty + frame.emissions[s];
                 if candidate > next[s] {

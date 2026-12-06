@@ -244,3 +244,38 @@ fn local_recording_keeps_intro_and_first_progression() {
         "Only {harmonic_ms} ms identified in the first 12 s"
     );
 }
+
+#[test]
+fn a_passing_chord_inside_a_bar_does_not_become_a_second_chord() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("paso.wav");
+    let mut w = hound::WavWriter::create(
+        &path,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: SR,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .unwrap();
+    // Dos compases de C con un Am fugaz de 0,4 s en medio del segundo.
+    for (bar, passing) in [(0, false), (1, true)] {
+        let _ = bar;
+        for i in 0..SR * 4 {
+            let t = i as f32 / SR as f32;
+            let notes: [f32; 3] = if passing && (1.8..2.2).contains(&t) {
+                [45.0, 60.0, 64.0]
+            } else {
+                [48.0, 52.0, 55.0]
+            };
+            let s = notes.iter().map(|n| note(*n, t, 4)).sum::<f32>() * 0.13;
+            w.write_sample((s.clamp(-0.99, 0.99) * i16::MAX as f32) as i16)
+                .unwrap();
+        }
+    }
+    w.finalize().unwrap();
+    let result = analyze_wav(&path, &AtomicBool::new(false), &|_| {}).unwrap();
+    assert!(result.iter().all(|s| s.label != "Am"), "{result:?}");
+    assert!(result.iter().any(|s| s.label == "C"), "{result:?}");
+}
